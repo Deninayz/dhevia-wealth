@@ -1,0 +1,137 @@
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e9efff;font-family:Inter,system-ui,Arial}
+header{padding:20px 5%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #27334a}
+.brand{display:flex;gap:12px;align-items:center}
+.mark{width:44px;height:44px;border:2px solid #59a8ff;border-radius:14px;display:grid;place-items:center;color:#59a8ff;font-weight:900;font-size:22px}
+.brand small{display:block;color:#91a4c6;margin-top:4px}
+main{max-width:1100px;margin:28px auto;padding:0 18px;min-height:60vh}
+.panel,article{background:#121d31;border:1px solid #27334a;border-radius:18px;padding:22px}
+.panel{max-width:480px;margin:60px auto}
+.panel input{margin-bottom:10px}
+input,select{padding:12px;background:#0b1220;color:#e9efff;border:1px solid #34445f;border-radius:10px;width:100%;min-width:0;font:inherit}
+button{padding:12px 16px;border:0;border-radius:10px;background:#2785ff;color:#fff;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid #8cc4ff;outline-offset:2px}
+.secondary{background:#263650;color:#e9efff}
+.danger{background:#4a2330;color:#ffb3c1}
+.small{padding:8px 12px;font-size:14px}
+.actions,.formgrid{display:grid;gap:10px;margin:14px 0}
+.formgrid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.cards small,.muted{color:#a5b5d1}
+.cards h2,.result{color:#68b0ff}
+.hidden{display:none!important}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+nav button{background:#263650}
+nav button.active{background:#2785ff}
+.view{padding:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.row select{width:auto}
+.result{font-size:24px;font-weight:800;margin:20px 0}
+.item{background:#121d31;border:1px solid #27334a;padding:14px;border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.item .side{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.item .info{flex:1;min-width:200px;line-height:1.6}
+.in{color:#5fd39a}.out{color:#ff8fa3}
+.bar{height:8px;background:#0b1220;border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:#2785ff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#263650;border:1px solid #34445f;padding:12px 18px;border-radius:12px;max-width:90vw;z-index:9}
+.toast.err{background:#4a2330;border-color:#7a3547}
+footer{text-align:center;padding:30px;color:#8293b1}
+@media(min-width:650px){.actions{grid-template-columns:1fr 1fr 1fr}}
+
+.linkbtn{background:none;padding:0;color:#68b0ff;font-weight:600;text-decoration:underline}
+.block{margin:14px 0}
+.block h2{margin:0 0 6px;font-size:18px}
+article.bad{border-color:#ff3b57;background:#2a1520}
+article.bad h2{color:#ff6b80}
+.alert{border-radius:12px;padding:12px 16px;margin:12px 0;line-height:1.6;border:1px solid}
+.alert.red{background:#2a1520;border-color:#ff3b57;color:#ffb3c1}
+.alert.warn{background:#2a2312;border-color:#f5b84a;color:#ffd98a}
+.bar i.over{background:#ff3b57}
+.bar i.warnb{background:#f5b84a}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:#a5b5d1}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* ===== Animasi ===== */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(40% 40% at 20% 20%,#1b3a6b88,transparent),radial-gradient(35% 35% at 80% 70%,#3b1d6b55,transparent);animation:drift 22s ease-in-out infinite alternate}
+main{overflow-x:clip}
+.mark{animation:glow 3s ease-in-out infinite}
+#greet{margin:0;background:linear-gradient(90deg,#e9efff,#68b0ff,#e9efff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+#auth:not(.hidden),#app:not(.hidden){animation:rise .6s cubic-bezier(.2,.8,.2,1)}
+.in-r{animation:inR .45s cubic-bezier(.2,.8,.2,1)}
+.in-l{animation:inL .45s cubic-bezier(.2,.8,.2,1)}
+.cards article{transition:transform .25s,border-color .25s,background .4s}
+.cards article:hover{transform:translateY(-4px);border-color:#59a8ff}
+.cards article{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.cards article:nth-child(2){animation-delay:.08s}.cards article:nth-child(3){animation-delay:.16s}.cards article:nth-child(4){animation-delay:.24s}
+.item{animation:inR .5s cubic-bezier(.2,.8,.2,1) both;transition:border-color .25s,transform .25s}
+.item:hover{border-color:#59a8ff;transform:translateX(4px)}
+.item:nth-child(n+2){animation-delay:.06s}.item:nth-child(n+3){animation-delay:.12s}.item:nth-child(n+4){animation-delay:.18s}.item:nth-child(n+5){animation-delay:.24s}
+button{transition:transform .15s,filter .2s,background .2s}
+button:hover:not(:disabled){filter:brightness(1.15);transform:translateY(-1px)}
+button:active:not(:disabled){transform:scale(.96)}
+.bar i{animation:growW 1s cubic-bezier(.2,.8,.2,1);transition:width .8s cubic-bezier(.2,.8,.2,1),background .3s}
+.gb{transform-box:fill-box;transform-origin:bottom;animation:growH .8s cubic-bezier(.2,.8,.2,1) both}
+.alert:not(.hidden){animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+.alert.red{animation:rise .5s cubic-bezier(.2,.8,.2,1),pulse 2.2s ease-in-out .6s infinite}
+.toast:not(.hidden){animation:toastIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes inR{from{opacity:0;transform:translateX(44px)}}
+@keyframes inL{from{opacity:0;transform:translateX(-44px)}}
+@keyframes growW{from{width:0}}
+@keyframes growH{from{transform:scaleY(0)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,24px)}}
+@keyframes shine{to{background-position:-200% 0}}
+@keyframes glow{50%{box-shadow:0 0 18px #59a8ff88}}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ff3b5733}}
+@keyframes drift{to{transform:translate(4%,6%) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== Hamburger, drawer, dialog, aplikasi ===== */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-bottom)}
+body.lock{overflow:hidden}
+header{justify-content:flex-start;gap:14px;padding-top:calc(16px + env(safe-area-inset-top));position:sticky;top:0;z-index:15;background:#0b1220ee;backdrop-filter:blur(8px)}
+.burger{width:44px;height:44px;padding:0;background:#263650;display:grid;place-content:center;gap:5px;border-radius:12px;flex:none}
+.burger span{display:block;width:22px;height:2.5px;background:#e9efff;border-radius:2px;transition:transform .3s,opacity .2s}
+.burger[aria-expanded=true] span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+.burger[aria-expanded=true] span:nth-child(2){opacity:0}
+.burger[aria-expanded=true] span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+.scrim{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);background:#0f192b;border-right:1px solid #27334a;z-index:21;transform:translateX(-100%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s;padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.drawer.open{transform:none;visibility:visible;transition-delay:0s}
+.dhead{padding:6px 4px 14px;border-bottom:1px solid #27334a;word-break:break-word}
+.drawer nav{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.drawer nav button{text-align:left;padding:14px 16px;background:transparent;color:#cfe0ff}
+.drawer nav button.active{background:#2785ff;color:#fff}
+.drawer.open nav button{animation:inL .4s cubic-bezier(.2,.8,.2,1) both}
+.drawer.open nav button:nth-child(2){animation-delay:.05s}.drawer.open nav button:nth-child(3){animation-delay:.1s}.drawer.open nav button:nth-child(4){animation-delay:.15s}
+.drawer #install{margin-top:auto}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:18px;z-index:40;animation:fadeIn .2s}
+.mbox{background:#121d31;border:1px solid #34445f;border-radius:18px;padding:22px;width:min(420px,100%);animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+.mbox h3{margin:0 0 6px;font-size:20px}
+.mbox p{margin:0 0 14px;line-height:1.5}
+.mact{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.92) translateY(10px)}}
+@media(max-width:420px){.brand small{display:none}}
+
+/* ===== Usaha, pelanggan, logo bank ===== */
+.bar{display:block}
+.bk{position:relative;display:inline-grid;place-items:center;min-width:46px;height:26px;padding:0 8px;border-radius:7px;font-size:11px;font-weight:800;margin-right:8px;vertical-align:middle;overflow:hidden;white-space:nowrap;animation:pop .35s cubic-bezier(.2,.8,.2,1) both}
+.bk.lg{height:36px;min-width:60px;font-size:13px}
+.bk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:3px}
+.mpick{display:flex;align-items:center;gap:8px;min-width:0}
+.mpick select{flex:1}
+.mpick .bk{margin:0;flex:none}
+.mpick span:empty{display:none}
+.mbox .mpick{margin-top:10px}
+.lbl{display:grid;gap:4px;font-size:13px;color:#a5b5d1}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;vertical-align:middle}
+.t-none{background:#4a2330;color:#ffb3c1}.t-dp{background:#2a2312;color:#ffd98a}.t-paid{background:#12302a;color:#5fd39a}.t-done{background:#263650;color:#a5b5d1}
+.pl{display:flex;align-items:center;margin-top:6px;font-size:13px;color:#a5b5d1}
+.pl .bk{height:22px;min-width:40px;font-size:10px}
+.cnt{background:#ff3b57;color:#fff;border-radius:99px;font-size:12px;padding:1px 8px;margin-left:6px;animation:pulse 2.2s ease-in-out infinite}
+.drawer.open nav button:nth-child(5){animation-delay:.2s}.drawer.open nav button:nth-child(6){animation-delay:.25s}
