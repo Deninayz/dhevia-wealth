@@ -18,45 +18,50 @@
 <script defer src="app.js"></script>
 </head>
 <body>
-<header>
-  <button id="burger" class="burger hidden" aria-label="Buka menu" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
-  <div class="brand"><span class="mark">D</span><div><b>DHEVIA WEALTH</b><small>Manage your money. Shape your future.</small></div></div>
+<header id="hdr" class="hidden">
+  <button id="avatar" class="avatar glass" aria-label="Akun dan pengaturan">D</button>
+  <div class="who"><small id="greet">Selamat datang</small><div class="nm"><b id="dname"></b><button id="editname" class="pen" aria-label="Ubah nama"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div><small id="clock"></small></div>
 </header>
-<div id="scrim" class="scrim"></div>
-<aside id="drawer" class="drawer" aria-label="Menu utama">
-  <div class="dhead"><b id="dname"></b></div>
-  <nav>
-  <button data-tab="dashboard" class="active">Dashboard</button>
-  <button data-tab="transactions">Transaksi</button>
-  <button data-tab="installments">Cicilan</button>
-  <button data-tab="business">Dompet usaha</button>
-  <button data-tab="customers">Pelanggan <b id="remcnt" class="cnt hidden"></b></button>
-  <button data-tab="currency">Konversi mata uang</button>
+<div id="sheet" class="modal sheet hidden"><div class="mbox"><h3>Akun</h3><p id="semail" class="muted"></p><button id="pinbtn" class="secondary">Buat PIN</button><button id="pindel" class="secondary hidden">Hapus PIN</button><button id="install" class="secondary">Pasang aplikasi</button><button id="logout" class="danger">Keluar</button><button id="sclose" class="secondary">Tutup</button></div></div>
+<div id="lock" class="lock hidden"><div class="mark">D</div><h2 id="lktitle"></h2><p id="lksub" class="muted"></p><div id="lkdots" class="lkdots"></div><div id="lkpad" class="lkpad"></div><button id="lkforgot" class="linkbtn">Lupa PIN? Masuk dengan password</button><button id="lkskip" class="linkbtn hidden">Nanti saja</button></div>
+<nav id="bnav" class="bnav hidden" aria-label="Menu utama">
+  <button data-go="dashboard" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span>Beranda</span></button>
+  <button data-go="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Transaksi</span></button>
+  <button data-go="report" id="rpbtn"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Laporan</span></button>
+  <button data-go="installments"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zM2 10h20M6 15h4"/></svg><span>Kredit</span></button>
+  <button data-go="business"><svg viewBox="0 0 24 24"><path d="M3 8h18v12H3zM8 8V5h8v3M3 13h18"/></svg><span>Usaha</span></button>
 </nav>
-  <button id="install" class="secondary">Pasang aplikasi</button>
-  <button id="logout" class="danger">Keluar</button>
-</aside>
+
 <main>
 <section id="auth" class="panel">
+  <div class="brand"><span class="mark">D</span><div><b>DHEVIA WEALTH</b><small>Manage your money. Shape your future.</small></div></div>
   <h1>Selamat datang</h1>
   <p class="muted">Masuk atau buat akun untuk menyimpan data.</p>
   <input id="fullname" placeholder="Nama Anda (untuk pendaftaran)" autocomplete="name">
   <input id="email" type="email" placeholder="Email" autocomplete="email">
   <input id="password" type="password" placeholder="Password (min. 6 karakter)" autocomplete="current-password">
   <div class="actions"><button id="login">Masuk</button><button id="signup" class="secondary">Daftar</button><button id="google" class="secondary">Google</button></div>
+  <p class="muted">Setelah masuk, Anda bisa membuat PIN 6 angka agar lain kali bisa membuka aplikasi lebih cepat.</p>
   <p id="authmsg" class="muted" role="status"></p>
 </section>
 
 <section id="app" class="hidden">
 <div id="dashboard" class="view">
-  <div class="row"><div><h1 id="greet">Selamat datang</h1><button id="editname" class="linkbtn">Ubah nama</button></div><select id="month" aria-label="Periode"></select></div>
+  <div class="row"><b class="muted">Ringkasan</b><select id="month" aria-label="Periode"></select></div>
   <div id="alert" class="alert hidden" role="alert"></div>
   <div id="dashrem" class="alert hidden" role="alert"></div>
-  <div class="cards">
-    <article><small>Pemasukan</small><h2 id="income">Rp0</h2></article>
-    <article><small>Pengeluaran</small><h2 id="expense">Rp0</h2></article>
-    <article><small>Saldo bersih</small><h2 id="net">Rp0</h2></article>
-    <article><small>Sisa cicilan</small><h2 id="debt">Rp0</h2></article>
+  <article class="hero">
+    <small>Saldo bersih</small><h1 id="net" class="bal">Rp0</h1>
+    <div class="hsplit"><div><small>▲ Pemasukan</small><b id="income" class="in">Rp0</b></div><div><small>▼ Pengeluaran</small><b id="expense" class="out">Rp0</b></div></div>
+    <div class="hsave"><div class="mh"><small>Progres tabungan</small><b id="svpct">–</b></div><div class="bar"><i id="svbar"></i></div><small id="svtxt" class="muted"></small></div>
+    <small class="muted">Sisa cicilan <b id="debt">Rp0</b></small>
+  </article>
+  <div class="mini2"><article class="block mc"><div class="mh"><small>Saldo harian</small><b id="mv-day"></b></div><div id="mc-day"></div></article><article class="block mc"><div class="mh"><small>Saldo mingguan</small><b id="mv-week"></b></div><div id="mc-week"></div></article><article class="block mc"><div class="mh"><small>Saldo bulanan</small><b id="mv-month"></b></div><div id="mc-month"></div></article><article class="block mc"><div class="mh"><small>Saldo tahunan</small><b id="mv-year"></b></div><div id="mc-year"></div></article></div>
+  <div class="quick">
+    <button data-go="savings"><svg viewBox="0 0 24 24"><path d="M12 12m-9 0a9 9 0 1018 0a9 9 0 10-18 0M12 12m-4 0a4 4 0 108 0a4 4 0 10-8 0"/></svg>Target</button>
+    <button data-go="history"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Riwayat</button>
+    <button data-go="calendar"><svg viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg>Kalender</button>
+    <button data-go="currency"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Kurs</button>
   </div>
   <article class="block">
     <h2>Batas pengeluaran bulanan</h2>
@@ -65,10 +70,9 @@
     <small id="limittext" class="muted"></small>
   </article>
   <article class="block">
-    <h2>Pemasukan dan pengeluaran, 6 bulan terakhir</h2>
+    <h2>Pengeluaran per dompet</h2>
     <div id="chart" class="chart"></div>
-    <div class="legend"><span><i style="background:#5fd39a"></i>Pemasukan</span><span><i style="background:#ff8fa3"></i>Pengeluaran</span><span><i style="background:#ff3b57"></i>Melebihi batas</span><span><i style="background:#f5b84a"></i>Garis batas</span></div>
-  </article>
+    </article>
   <p class="muted">Dashboard ini hanya untuk dompet utama. Dompet usaha dan pesanan pelanggan ada di menu terpisah, jadi tidak tercampur. Sisa cicilan dihitung dari seluruh cicilan.</p>
 </div>
 
@@ -79,11 +83,11 @@
     <select id="txtype"><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select>
     <input id="txamount" class="money" inputmode="numeric" autocomplete="off" placeholder="Jumlah (Rp), contoh 1.500.000">
     <input id="txdate" type="date">
-    <input id="txaccount" placeholder="Nama akun (opsional)">
+    <div class="walletpick"><select id="txaccount" aria-label="Dompet / kategori"></select><button id="addwallet" class="secondary small" type="button">+ Dompet</button></div>
     <div class="mpick"><span id="txbadge"></span><select id="txmethod" aria-label="Bank atau dompet digital"></select></div>
     <button id="addtx">Simpan transaksi</button>
   </div>
-  <h2>Daftar transaksi</h2>
+  <h2>Transaksi terbaru</h2><button class="linkbtn" data-go="history">Buka Riwayat</button>
   <div id="txlist"></div>
 </div>
 
@@ -104,7 +108,7 @@
   <div id="inslist"></div>
 </div>
 
-<div id="business" class="view hidden">
+<div id="business" class="view hidden"><div class="seg"><button data-go="business" class="on">Dompet usaha</button><button data-go="customers">Pelanggan <b class="cnt remcnt hidden"></b></button></div>
   <h1>Dompet usaha</h1>
   <p class="muted">Terpisah dari saldo utama. Pembayaran pelanggan (DP, cicilan, pelunasan) otomatis masuk sebagai pemasukan usaha.</p>
   <div id="bizalert" class="alert hidden" role="alert"></div>
@@ -127,7 +131,7 @@
   <div id="bxlist"></div>
 </div>
 
-<div id="customers" class="view hidden">
+<div id="customers" class="view hidden"><div class="seg"><button data-go="business">Dompet usaha</button><button data-go="customers" class="on">Pelanggan <b class="cnt remcnt hidden"></b></button></div>
   <h1>Pelanggan dan pesanan</h1>
   <div id="custalert" class="alert hidden" role="alert"></div>
   <h2>Tambah pesanan</h2>
@@ -146,7 +150,7 @@
   <div id="ordlist"></div>
 </div>
 
-<div id="currency" class="view hidden">
+<div id="currency" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button>
   <h2>Konverter mata uang</h2>
   <div class="formgrid">
     <input id="curamount" class="money dec" inputmode="decimal" autocomplete="off" value="1" placeholder="Jumlah">
@@ -159,6 +163,36 @@
   <small id="curupdated" class="muted"></small>
   <p class="muted">Kurs indikatif dari API publik, bukan kurs transaksi bank.</p>
 </div>
+<div id="savings" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Target tabungan</h1><article class="block"><h2>Dana pendidikan</h2><p class="muted">Hitung biaya sekolah di masa depan, lalu jadikan target tabungan.</p>
+<div class="formgrid"><input id="edname" placeholder="Untuk siapa / jenjang (mis. Kuliah Adit)"><input id="edcost" class="money" inputmode="numeric" autocomplete="off" placeholder="Biaya saat ini (Rp)"><input id="edyears" type="number" min="1" max="30" placeholder="Berapa tahun lagi"><input id="edinf" type="number" min="0" max="30" step="0.5" value="10" placeholder="Inflasi pendidikan (%/tahun)"><button id="addedu">Buat target dana pendidikan</button></div><p id="edprev" class="muted"></p></article><article class="block savings-block">
+    <h2>Target tabungan</h2>
+    <p class="muted">Buat tujuan keuangan dan catat setiap setoran. Progres tersimpan di akun Anda.</p>
+    <div class="formgrid">
+      <input id="svname" placeholder="Nama target (mis. Dana darurat)">
+      <input id="svtarget" class="money" inputmode="numeric" autocomplete="off" placeholder="Nominal target (Rp)">
+      <input id="svdate" type="date" aria-label="Tanggal target (opsional)">
+      <button id="addsv">Buat target</button>
+    </div>
+    <div id="svlist" class="savings-list"></div>
+  </article></div>
+<div id="history" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Riwayat</h1>
+  <div id="hchips" class="chips"></div>
+  <div class="twrap glass"><table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="r">Jumlah</th><th></th></tr></thead><tbody id="hbody"></tbody></table></div>
+</div>
+<div id="report" class="view hidden"><h1>Laporan</h1>
+  <div id="rseg" class="seg"><button data-rp="day" class="on">Harian</button><button data-rp="week">Mingguan</button><button data-rp="month">Bulanan</button><button data-rp="year">Tahunan</button></div>
+  <div class="row"><b id="rtitle" class="muted"></b><select id="rwallet" aria-label="Sumber data"><option value="main">Dompet pribadi</option><option value="business">Dompet usaha</option></select></div>
+  <div class="expo"><button id="rpdf" class="secondary small">Unduh PDF</button><button id="rcsv" class="secondary small">Unduh CSV</button><button id="rwa" class="small wa">Kirim WhatsApp</button></div>
+  <div class="cards"><article><small>Pemasukan</small><h2 id="rin">Rp0</h2></article><article><small>Pengeluaran</small><h2 id="rout">Rp0</h2></article><article><small>Selisih</small><h2 id="rnet">Rp0</h2></article><article><small>Jumlah transaksi</small><h2 id="rcount">0</h2></article></div>
+  <div class="twrap"><table class="tbl"><thead><tr><th>Periode</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Selisih</th></tr></thead><tbody id="rbody"></tbody></table></div>
+</div>
+<div id="calendar" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Kalender pengingat</h1>
+  <div class="calhead"><button id="calprev" class="secondary small" aria-label="Bulan sebelumnya">‹</button><b id="caltitle"></b><button id="calnext" class="secondary small" aria-label="Bulan berikutnya">›</button></div>
+  <div id="calgrid" class="calgrid"></div>
+  <div class="legend"><span><i style="background:#ff6b80"></i>Cicilan</span><span><i style="background:#f5b84a"></i>Pesanan</span><span><i style="background:#59a8ff"></i>Target</span><span><i style="background:#5fd39a"></i>Pengingat</span></div>
+  <article class="block"><h2 id="calday"></h2><div id="callist"></div>
+    <div class="formgrid"><input id="remtitle" placeholder="Judul pengingat (mis. Bayar listrik)"><input id="remdate" type="date"><button id="addrem">Tambah pengingat</button></div></article>
+</div>
 </section>
 </main>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mtitle">
@@ -167,6 +201,5 @@
     <div class="mact"><button id="mcancel" class="secondary">Batal</button><button id="mok">OK</button></div></div>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<footer>© DHEVIA WEALTH</footer>
 </body>
 </html>
