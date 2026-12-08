@@ -3,7 +3,7 @@ const cfg = window.DHEVIA_SUPABASE_URL?.startsWith("https://") && window.DHEVIA_
 const baseUrl = String(window.DHEVIA_SUPABASE_URL || "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
 const sb = cfg && window.supabase ? window.supabase.createClient(baseUrl, window.DHEVIA_SUPABASE_KEY) : null;
 
-let user = null, tx = [], ins = [], btx = [], ords = [], opay = [];
+let user = null, tx = [], ins = [], btx = [], ords = [], opay = [], savings = [], ipay = [];
 
 const fmt = (n) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(n || 0));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -111,16 +111,19 @@ function needDb() { if (!sb) { msg("Konfigurasi Supabase belum diisi (supabase-c
 function showState() {
   $("auth").classList.toggle("hidden", !!user);
   $("app").classList.toggle("hidden", !user);
-  $("burger").classList.toggle("hidden", !user);
+  ["hdr", "bnav"].forEach((i) => $(i).classList.toggle("hidden", !user));
   if (!user) setDrawer(false);
 }
 
 async function fetchData() {
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, e, f, g] = await Promise.all([
     sb.from("transactions").select("*").order("transaction_date", { ascending: false }).order("created_at", { ascending: false }),
     sb.from("installments").select("*").order("created_at", { ascending: false }),
     sb.from("orders").select("*").order("created_at", { ascending: false }),
     sb.from("order_payments").select("*").order("created_at", { ascending: false }),
+    sb.from("savings_goals").select("*").order("created_at", { ascending: false }),
+    sb.from("savings_contributions").select("*").order("contribution_date", { ascending: false }),
+    sb.from("installment_payments").select("*").order("created_at", { ascending: false }),
   ]);
   if (a.error || b.error) { toast(errId(a.error || b.error), true); return; }
   const all = a.data || [];
@@ -128,7 +131,10 @@ async function fetchData() {
   ins = b.data || [];
   if (c.error || d.error) toast(errId(c.error || d.error), true);
   ords = c.data || []; opay = d.data || [];
-  render(); renderBiz();
+  if (e.error || f.error) { toast("Fitur tabungan belum siap. Jalankan pembaruan supabase-schema.sql di Supabase.", true); savings = []; }
+  else savings = (e.data || []).map((g) => ({ ...g, contributions: (f.data || []).filter((p) => p.goal_id === g.id) }));
+  ipay = g.data || [];
+  fillWallets(); render(); renderBiz(); renderHistory(); renderReport(); renderCalendar();
 }
 
 const shown = {};
@@ -172,7 +178,7 @@ function render() {
   countUp("debt", ins.reduce((s, x) => s + remainOf(x), 0));
   dashExtras(income, expense);
 
-  $("txlist").innerHTML = tx.map((x) => `
+  $("txlist").innerHTML = tx.slice(0, 5).map((x) => `
     <div class="item">
       <span class="info">${badge(x.payment_method)}<b>${esc(x.name)}</b><br><span class="muted">${fmtDate(x.transaction_date)}${x.account_name ? " · " + esc(x.account_name) : ""}</span></span>
       <span class="side"><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b>
@@ -198,6 +204,24 @@ function render() {
         <button class="danger small" data-delins="${x.id}" aria-label="Hapus cicilan">Hapus</button></span>
     </div>`;
   }).join("") || '<p class="muted">Belum ada cicilan.</p>';
+  renderSavings(); renderBoard();
+}
+
+function renderSavings() {
+  const host = $("svlist");
+  if (!host) return;
+  host.innerHTML = savings.map((g) => {
+    const target = Number(g.target_amount) || 0, saved = Number(g.saved_amount) || 0;
+    const pct = target > 0 ? Math.min(100, Math.round(saved / target * 100)) : 0;
+    let need = ""; if (g.target_date && saved < target) { const mo = Math.max(1, Math.round((new Date(g.target_date + "T00:00:00") - new Date()) / 2629800000)); need = ` · perlu ± ${fmt(Math.ceil((target - saved) / mo))}/bulan`; }
+    const history = (g.contributions || []).slice(0, 4).map((p) =>
+      `<div class="pl"><span>${fmtDate(p.contribution_date)} · ${fmt(p.amount)}${p.notes ? " · " + esc(p.notes) : ""}</span></div>`).join("");
+    return `<div class="item savings-item">
+      <span class="info"><b>${esc(g.name)}</b><br><span class="muted">Terkumpul ${fmt(saved)} dari ${fmt(target)}${g.target_date ? " · Target " + fmtDate(g.target_date) : ""}</span>
+      <span class="bar"><i style="width:${pct}%"></i></span><span class="muted">${pct}% tercapai${need}</span>${history}</span>
+      <span class="side"><button data-svadd="${g.id}">Tambah setoran</button><button class="danger small" data-svdel="${g.id}">Hapus</button></span>
+    </div>`;
+  }).join("") || '<p class="muted">Belum ada target tabungan. Buat target pertama Anda di atas.</p>';
 }
 
 // ---------- Sapaan, batas pengeluaran, grafik ----------
@@ -207,7 +231,7 @@ const nameOf = () => {
   return n ? n.charAt(0).toUpperCase() + n.slice(1) : "";
 };
 const waktu = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? "pagi" : h >= 11 && h < 15 ? "siang" : h >= 15 && h < 18 ? "sore" : "malam"; };
-function updateGreeting() { if (!user) return; $("greet").textContent = `Selamat ${waktu()}, ${nameOf()}`; $("dname").textContent = nameOf() || user.email; }
+function updateGreeting() { if (!user) return; const n = nameOf() || user.email; $("greet").textContent = `Selamat ${waktu()}`; $("dname").textContent = n; $("avatar").textContent = n.charAt(0).toUpperCase(); }
 const limitOf = () => Number(user?.user_metadata?.expense_limit) || 0;
 
 function dashExtras(income, expense) {
@@ -219,6 +243,10 @@ function dashExtras(income, expense) {
   if (limit && ce > limit) { level = "red"; msgs.push(`Pengeluaran bulan ini melebihi batas sebesar ${fmt(ce - limit)}.`); }
   else if (limit && pct >= 80) { level = "warn"; msgs.push(`Pengeluaran bulan ini sudah ${pct}% dari batas. Sisa ${fmt(limit - ce)}.`); }
   if (ce > ci) { level = "red"; msgs.push("Pengeluaran bulan ini lebih besar dari pemasukan."); }
+  else if (ci > 0 && ce / ci >= 0.8) { if (level !== "red") level = "warn"; msgs.push(`Pengeluaran bulan ini sudah ${Math.round((ce / ci) * 100)}% dari pemasukan. Saldo bersih tinggal ${fmt(ci - ce)}.`); }
+  const dd0 = today(), nx = new Date(); nx.setDate(nx.getDate() + 1); const dd1 = `${nx.getFullYear()}-${pad(nx.getMonth() + 1)}-${pad(nx.getDate())}`;
+  myRems().filter((r) => r.date === dd0 || r.date === dd1).forEach((r) => { msgs.push(`Pengingat ${r.date === dd0 ? "hari ini" : "besok"}: ${r.title}.`); if (!level) level = "warn"; });
+  ins.filter((x) => remainOf(x) > 0).forEach((x) => { const dl = Math.round((nextDue(Number(x.due_day) || 1) - new Date(new Date().toDateString())) / 864e5); if (dl <= 3) { msgs.push(`Cicilan ${x.name} jatuh tempo ${dl === 0 ? "hari ini" : dl + " hari lagi"}.`); if (!level) level = "warn"; } });
   const al = $("alert");
   al.className = "alert " + level + (msgs.length ? "" : " hidden");
   al.innerHTML = msgs.map((m) => `<div>${esc(m)}</div>`).join("");
@@ -232,32 +260,7 @@ function dashExtras(income, expense) {
   drawChart(limit);
 }
 
-function drawChart(limit) {
-  const n = new Date(), keys = [];
-  for (let i = 5; i >= 0; i--) { const d = new Date(n.getFullYear(), n.getMonth() - i, 1); keys.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); }
-  const data = keys.map((k) => {
-    const r = tx.filter((x) => (x.transaction_date || "").startsWith(k));
-    const s = (t) => r.filter((x) => x.type === t).reduce((a, x) => a + Number(x.amount), 0);
-    return { k, i: s("income"), e: s("expense") };
-  });
-  if (!data.some((d) => d.i || d.e)) { $("chart").innerHTML = '<p class="muted">Belum ada data untuk 6 bulan terakhir.</p>'; return; }
-  const max = Math.max(...data.flatMap((d) => [d.i, d.e]), limit) * 1.1, X0 = 54, W = 540, Y0 = 20, H = 200, g = W / 6;
-  const y = (v) => Y0 + H - (v / max) * H, compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
-  let s = `<svg viewBox="0 0 600 250" role="img" aria-label="Grafik pemasukan dan pengeluaran 6 bulan terakhir">`;
-  [0, 0.5, 1].forEach((f) => {
-    s += `<line x1="${X0}" x2="${X0 + W}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#27334a"/><text x="${X0 - 6}" y="${y(max * f) + 4}" text-anchor="end" font-size="11" fill="#a5b5d1">${compact.format(max * f)}</text>`;
-  });
-  data.forEach((d, j) => {
-    const gx = X0 + j * g, over = limit && d.e > limit;
-    const bar = (v, x, c, l) => v ? `<rect class="gb" style="animation-delay:${j * 70}ms" x="${x}" y="${y(v)}" width="28" height="${Y0 + H - y(v)}" rx="4" fill="${c}"><title>${l}: ${fmt(v)}</title></rect>` : "";
-    s += bar(d.i, gx + 14, "#5fd39a", "Pemasukan") + bar(d.e, gx + 48, over ? "#ff3b57" : "#ff8fa3", over ? "Pengeluaran (melebihi batas)" : "Pengeluaran");
-    if (over) s += `<text x="${gx + 62}" y="${y(d.e) - 6}" text-anchor="middle" font-size="15" font-weight="800" fill="#ff3b57">!</text>`;
-    const [yy, mm] = d.k.split("-");
-    s += `<text x="${gx + g / 2}" y="240" text-anchor="middle" font-size="12" fill="#a5b5d1">${new Date(yy, mm - 1).toLocaleDateString("id-ID", { month: "short" })}</text>`;
-  });
-  if (limit) s += `<line x1="${X0}" x2="${X0 + W}" y1="${y(limit)}" y2="${y(limit)}" stroke="#f5b84a" stroke-dasharray="6 4"/><text x="${X0 + W}" y="${y(limit) - 5}" text-anchor="end" font-size="12" fill="#f5b84a">Batas ${compact.format(limit)}</text>`;
-  $("chart").innerHTML = s + "</svg>";
-}
+function drawChart() { drawDonut(); }
 
 // ---------- Auth ----------
 const creds = () => ({ email: $("email").value.trim(), password: $("password").value });
@@ -294,7 +297,7 @@ $("addtx").onclick = (e) => busy(e.target, async () => {
     transaction_date: $("txdate").value || today(), account_name: $("txaccount").value.trim() || null, payment_method: $("txmethod").value || null, wallet: "main",
   });
   if (r.error) throw r.error;
-  ["txname", "txamount", "txaccount"].forEach((id) => ($(id).value = ""));
+  ["txname", "txamount"].forEach((id) => ($(id).value = ""));
   toast("Transaksi disimpan.");
   await fetchData();
 });
@@ -317,12 +320,37 @@ $("addins").onclick = (e) => busy(e.target, async () => {
   await fetchData();
 });
 
+// ---------- Target tabungan ----------
+$("addsv").onclick = (e) => busy(e.target, async () => {
+  const name = $("svname").value.trim(), target = parseNum($("svtarget").value);
+  if (!name || !(target > 0)) return toast("Isi nama target dan nominal lebih dari 0.", true);
+  const r = await sb.from("savings_goals").insert({
+    user_id: user.id, name, target_amount: target, target_date: $("svdate").value || null
+  });
+  if (r.error) throw r.error;
+  ["svname", "svtarget", "svdate"].forEach((id) => ($(id).value = ""));
+  toast("Target tabungan dibuat."); await fetchData();
+});
+
 // Delegasi klik untuk tombol di dalam daftar (tanpa onclick inline)
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-pay],button[data-deltx],button[data-delins]");
+  const b = e.target.closest("button[data-pay],button[data-deltx],button[data-delins],button[data-svadd],button[data-svdel]");
   if (!b) return;
   busy(b, async () => {
-    if (b.dataset.deltx) {
+    if (b.dataset.svdel) {
+      const g = savings.find((x) => x.id === b.dataset.svdel); if (!g) return;
+      if (!(await ask({ title: "Hapus target tabungan?", text: "Target dan seluruh riwayat setorannya akan dihapus permanen.", ok: "Hapus", danger: true }))) return;
+      const r = await sb.from("savings_goals").delete().eq("id", g.id); if (r.error) throw r.error;
+    } else if (b.dataset.svadd) {
+      const g = savings.find((x) => x.id === b.dataset.svadd); if (!g) return;
+      const v = await ask({ title: "Tambah setoran tabungan", text: `${g.name} · terkumpul ${fmt(g.saved_amount)} dari ${fmt(g.target_amount)}`, input: { value: "", money: true, placeholder: "Jumlah setoran (Rp)" }, ok: "Simpan" });
+      if (v === null) return;
+      const amount = parseNum(v);
+      if (!(amount > 0)) return toast("Jumlah setoran harus lebih dari 0.", true);
+      const r = await sb.from("savings_contributions").insert({ user_id: user.id, goal_id: g.id, amount, contribution_date: today() });
+      if (r.error) throw r.error;
+      toast("Setoran tabungan dicatat.");
+    } else if (b.dataset.deltx) {
       if (!(await ask({ title: "Hapus transaksi?", text: "Transaksi ini akan dihapus permanen.", ok: "Hapus", danger: true }))) return;
       const r = await sb.from("transactions").delete().eq("id", b.dataset.deltx);
       if (r.error) throw r.error;
@@ -348,31 +376,48 @@ document.addEventListener("click", (e) => {
 });
 $("month").onchange = render;
 
-// ---------- Navigasi ----------
-const drawer = $("drawer");
-function setDrawer(open) {
-  drawer.classList.toggle("open", open); $("scrim").classList.toggle("open", open);
-  $("burger").setAttribute("aria-expanded", String(open)); $("burger").setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
-  document.body.classList.toggle("lock", open);
+// ---------- Navigasi (bar bawah) ----------
+function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar"];
+let curView = "dashboard";
+function go(id) {
+  if (!$(id)) return;
+  const dir = ORDER.indexOf(id) >= ORDER.indexOf(curView) ? "in-r" : "in-l"; curView = id;
+  document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
+  const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
+  document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
+  document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory();
+  scrollTo({ top: 0 });
 }
-$("burger").onclick = () => setDrawer(!drawer.classList.contains("open"));
-$("scrim").onclick = () => setDrawer(false);
-document.addEventListener("keydown", (e) => e.key === "Escape" && setDrawer(false));
-const tabs = [...drawer.querySelectorAll("[data-tab]")];
-let tabIdx = 0;
-tabs.forEach((b, i) => {
-  b.onclick = () => {
-    setDrawer(false);
-    if (i === tabIdx) return;
-    const dir = i > tabIdx ? "in-r" : "in-l"; tabIdx = i;
-    tabs.forEach((n) => n.classList.toggle("active", n === b));
-    document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
-    const v = $(b.dataset.tab);
-    v.classList.remove("hidden", "in-l", "in-r");
-    void v.offsetWidth; // ulang animasi
-    v.classList.add(dir);
-  };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+$("avatar").onclick = () => { $("semail").textContent = user?.email || ""; setDrawer(true); };
+$("sclose").onclick = () => setDrawer(false);
+$("sheet").onclick = (e) => e.target === $("sheet") && setDrawer(false);
+document.addEventListener("keydown", (e) => e.key === "Escape" && (setDrawer(false), closeDD()));
+$("editname").onclick = (e) => busy(e.currentTarget, async () => {
+  const v = await ask({ title: "Ubah nama", input: { value: nameOf(), placeholder: "Nama Anda" }, ok: "Simpan" });
+  if (v === null || !v.trim()) return;
+  const r = await sb.auth.updateUser({ data: { full_name: v.trim() } }); if (r.error) throw r.error;
+  user = r.data.user; updateGreeting(); toast("Nama diperbarui.");
 });
+
+// ---------- Riwayat (tabel terpisah) ----------
+const CAT = { tx: "Transaksi", biz: "Usaha", kredit: "Kredit", tabungan: "Tabungan" };
+let hf = "tx";
+function renderHistory() {
+  const r = [];
+  tx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "tx", n: x.name, m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-deltx", id: x.id }));
+  btx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "biz", n: x.name, m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-delbx", id: x.id }));
+  opay.forEach((p) => { const o = ords.find((x) => x.id === p.order_id); r.push({ d: p.payment_date, k: p.created_at, c: "biz", n: `${o ? o.customer_name : "Pelanggan"} · ${kindLbl[p.kind] || "Bayar"}`, m: p.payment_method, s: 1, a: p.amount }); });
+  ipay.forEach((p) => { const i = ins.find((x) => x.id === p.installment_id); r.push({ d: p.payment_date, k: p.created_at, c: "kredit", n: `Cicilan · ${i ? i.name : ""}`, m: p.payment_method, s: -1, a: p.amount }); });
+  savings.forEach((g) => (g.contributions || []).forEach((p) => r.push({ d: p.contribution_date, k: p.created_at, c: "tabungan", n: `Setoran · ${g.name}`, s: 0, a: p.amount })));
+  r.sort((a, b) => ((b.d || "") + (b.k || "")).localeCompare((a.d || "") + (a.k || "")));
+  $("hchips").innerHTML = Object.entries(CAT).map(([k, l]) => `<button class="chip${hf === k ? " on" : ""}" data-hf="${k}">${l}</button>`).join("");
+  const rows = r.filter((x) => x.c === hf);
+  $("hbody").innerHTML = rows.map((x) => `<tr><td>${fmtDate(x.d)}</td><td>${badge(x.m)}${esc(x.n)}</td><td><span class="tag cat-${x.c}">${CAT[x.c]}</span></td><td class="r ${x.s > 0 ? "in" : x.s < 0 ? "out" : "sv"}">${x.s > 0 ? "+" : x.s < 0 ? "−" : ""}${fmt(x.a)}</td><td>${x.del ? `<button class="danger small" ${x.del}="${x.id}" aria-label="Hapus">✕</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada riwayat.</td></tr>';
+}
+document.addEventListener("click", (e) => { const c = e.target.closest("[data-hf]"); if (c) { hf = c.dataset.hf; renderHistory(); } });
 
 // ---------- Dompet usaha dan pelanggan ----------
 const ordRemain = (o) => Math.max(Number(o.total_amount) - Number(o.paid_amount || 0), 0);
@@ -407,7 +452,7 @@ function renderBiz() {
   $("bxlist").innerHTML = all.map((x) => `<div class="item"><span class="info">${badge(x.payment_method)}<b>${esc(x.name)}</b>${x.src === "op" ? ' <span class="tag t-paid">dari pelanggan</span>' : ""}<br><span class="muted">${fmtDate(x.transaction_date)}</span></span><span class="side"><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b>${x.src === "tx" ? `<button class="danger small" data-delbx="${x.id}">Hapus</button>` : ""}</span></div>`).join("") || '<p class="muted">Belum ada transaksi usaha.</p>';
   const rem = reminders();
   [$("custalert"), $("bizalert"), $("dashrem")].forEach((el) => setAlert(el, rem.out, rem.level));
-  $("remcnt").textContent = rem.out.length; $("remcnt").classList.toggle("hidden", !rem.out.length);
+  document.querySelectorAll(".remcnt").forEach((c) => { c.textContent = rem.out.length; c.classList.toggle("hidden", !rem.out.length); });
   const sorted = [...ords].sort((a, b) => a.done - b.done || (a.schedule_date || "9999").localeCompare(b.schedule_date || "9999"));
   $("ordlist").innerHTML = sorted.map((o) => {
     const [st, cls] = ordStatus(o), rm = ordRemain(o), pct = Math.min(100, Math.round((Number(o.paid_amount) / (Number(o.total_amount) || 1)) * 100));
@@ -533,7 +578,269 @@ showState();
 if (!sb) msg("Konfigurasi Supabase belum diisi (supabase-config.js).");
 else sb.auth.onAuthStateChange((_e, s) => {
   user = s?.user || null;
-  showState();
+  showState(); onAuthLock();
   if (user) setTimeout(fetchData, 0); // hindari memanggil Supabase langsung di dalam callback auth
-  else { tx = []; ins = []; btx = []; ords = []; opay = []; }
+  else { tx = []; ins = []; btx = []; ords = []; opay = []; savings = []; ipay = []; }
 });
+
+// ====== v5: diagram lingkaran, dompet/kategori, dana pendidikan, laporan, kalender, dropdown animasi ======
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+async function saveMeta(patch) { const r = await sb.auth.updateUser({ data: patch }); if (r.error) throw r.error; user = r.data.user; }
+const myRems = () => user?.user_metadata?.reminders || [];
+if (!$("savelimit").onclick) $("savelimit").onclick = (e) => busy(e.currentTarget, async () => {
+  const v = parseNum($("limit").value); await saveMeta({ expense_limit: Number.isFinite(v) && v > 0 ? v : null });
+  toast(Number.isFinite(v) && v > 0 ? "Batas pengeluaran disimpan." : "Batas pengeluaran dihapus."); render();
+});
+
+// Diagram lingkaran: pengeluaran per dompet pada periode terpilih
+const PAL = ["#59a8ff", "#5fd39a", "#f5b84a", "#ff8fa3", "#a78bfa", "#2dd4bf", "#fb923c", "#94a3b8"];
+function drawDonut() {
+  const m = $("month").value, rows = (m === "all" ? tx : tx.filter((x) => (x.transaction_date || "").startsWith(m))).filter((x) => x.type === "expense");
+  const by = {}; rows.forEach((x) => { const k = x.account_name || "Umum"; by[k] = (by[k] || 0) + Number(x.amount); });
+  const ent = Object.entries(by).sort((a, b) => b[1] - a[1]), total = ent.reduce((s, e) => s + e[1], 0);
+  if (!total) { $("chart").innerHTML = '<p class="muted">Belum ada pengeluaran pada periode ini.</p>'; return; }
+  const R = 70, C = 2 * Math.PI * R; let off = 0;
+  const segs = ent.map(([k, v], i) => { const len = (v / total) * C; const s = `<circle class="dseg" r="${R}" cx="100" cy="100" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="28" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)" style="animation-delay:${i * 90}ms"><title>${esc(k)}: ${fmt(v)}</title></circle>`; off += len; return s; }).join("");
+  const leg = ent.map(([k, v], i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(k)} · ${Math.round((v / total) * 100)}%</span>`).join("");
+  const compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(total);
+  $("chart").innerHTML = `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Diagram lingkaran pengeluaran per dompet"><circle r="${R}" cx="100" cy="100" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="28"/>${segs}<text x="100" y="95" text-anchor="middle" font-size="11" fill="#a5b5d1">Total keluar</text><text x="100" y="115" text-anchor="middle" font-size="16" font-weight="800" fill="#e9efff">${compact}</text></svg><div class="legend col">${leg}</div></div>`;
+}
+
+// Dompet = kategori baru (disimpan di metadata akun, tanpa tabel baru)
+const DEFW = ["Umum", "Makan & minum", "Transport", "Belanja", "Tagihan", "Hiburan", "Kesehatan", "Pendidikan"];
+const walletsAll = () => [...new Set([...DEFW, ...(user?.user_metadata?.wallets || []), ...tx.map((x) => x.account_name).filter(Boolean)])];
+function fillWallets(keep) {
+  const s = $("txaccount"), v = keep ?? s.value, all = walletsAll();
+  s.innerHTML = all.map((w) => `<option>${esc(w)}</option>`).join(""); s.value = all.includes(v) ? v : "Umum";
+}
+$("addwallet").onclick = (e) => busy(e.currentTarget, async () => {
+  const v = await ask({ title: "Dompet / kategori baru", text: "Contoh: Anak, Liburan, Zakat.", input: { placeholder: "Nama dompet" }, ok: "Tambah" });
+  const n = (v || "").trim().slice(0, 30); if (!n) return;
+  const ex = walletsAll().find((w) => w.toLowerCase() === n.toLowerCase());
+  if (!ex) await saveMeta({ wallets: [...(user.user_metadata?.wallets || []), n] });
+  fillWallets(ex || n); toast(`Dompet ${ex || n} siap dipakai.`);
+});
+
+// Dana pendidikan -> target tabungan dengan inflasi
+const eduCalc = () => { const c = parseNum($("edcost").value), y = Number($("edyears").value), i = Number($("edinf").value) || 0; if (!(c > 0 && y >= 1)) return null; const f = Math.round(c * Math.pow(1 + i / 100, y)); return { f, y, mo: Math.ceil(f / (y * 12)) }; };
+["edcost", "edyears", "edinf"].forEach((id) => $(id).addEventListener("input", () => { const r = eduCalc(); $("edprev").textContent = r ? `Perkiraan biaya nanti ${fmt(r.f)}. Perlu menabung sekitar ${fmt(r.mo)} per bulan selama ${r.y} tahun.` : ""; }));
+$("addedu").onclick = (e) => busy(e.currentTarget, async () => {
+  const r = eduCalc(), n = $("edname").value.trim();
+  if (!r || !n) return toast("Isi nama, biaya saat ini, dan jumlah tahun.", true);
+  const d = new Date(); d.setFullYear(d.getFullYear() + r.y);
+  const res = await sb.from("savings_goals").insert({ user_id: user.id, name: "Dana Pendidikan · " + n, target_amount: r.f, target_date: ymd(d) });
+  if (res.error) throw res.error;
+  ["edname", "edcost", "edyears"].forEach((id) => ($(id).value = "")); $("edprev").textContent = "";
+  toast("Target dana pendidikan dibuat."); await fetchData();
+});
+
+// Laporan harian, mingguan, bulanan, tahunan
+let rp = "day";
+function repSrc() {
+  if ($("rwallet").value === "business") return [...btx.map((x) => ({ d: x.transaction_date, t: x.type, a: Number(x.amount) })), ...opay.map((p) => ({ d: p.payment_date, t: "income", a: Number(p.amount) }))];
+  return tx.map((x) => ({ d: x.transaction_date, t: x.type, a: Number(x.amount) }));
+}
+function pkey(ds, p) {
+  if (p === "month") return ds.slice(0, 7); if (p === "year") return ds.slice(0, 4); if (p === "day") return ds;
+  const d = new Date(ds + "T00:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d);
+}
+function plist(p) {
+  const n = new Date(), N = { day: 14, week: 8, month: 12, year: 5 }[p], out = [];
+  for (let i = 0; i < N; i++) {
+    const d = p === "day" ? new Date(n.getFullYear(), n.getMonth(), n.getDate() - i) : p === "week" ? new Date(n.getFullYear(), n.getMonth(), n.getDate() - i * 7) : p === "month" ? new Date(n.getFullYear(), n.getMonth() - i, 1) : new Date(n.getFullYear() - i, 0, 1);
+    out.push(pkey(ymd(d), p));
+  }
+  return out;
+}
+function plabel(k, p) {
+  if (p === "day") return fmtDate(k); if (p === "year") return k;
+  if (p === "month") { const [y, m] = k.split("-"); return new Date(y, m - 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" }); }
+  const e = new Date(k + "T00:00:00"); e.setDate(e.getDate() + 6); return `${fmtDate(k)} – ${fmtDate(ymd(e))}`;
+}
+function renderReport() {
+  const p = rp, src = repSrc();
+  const rows = plist(p).map((k) => { const r = src.filter((x) => x.d && pkey(x.d, p) === k), s = (t) => r.filter((x) => x.t === t).reduce((a, x) => a + x.a, 0); return { k, i: s("income"), o: s("expense"), n: r.length }; });
+  const c = rows[0]; lastRep = { p, rows, w: $("rwallet").value };
+  $("rtitle").textContent = { day: "Hari ini", week: "Minggu ini", month: "Bulan ini", year: "Tahun ini" }[p];
+  countUp("rin", c.i); countUp("rout", c.o); countUp("rnet", c.i - c.o); $("rcount").textContent = c.n;
+  $("rnet").closest("article").classList.toggle("bad", c.o > c.i);
+  $("rbody").innerHTML = rows.map((r) => `<tr><td>${plabel(r.k, p)}</td><td class="r in">${fmt(r.i)}</td><td class="r out">${fmt(r.o)}</td><td class="r ${r.i - r.o < 0 ? "out" : ""}">${fmt(r.i - r.o)}</td></tr>`).join("");
+  document.querySelectorAll("#rseg [data-rp]").forEach((b) => b.classList.toggle("on", b.dataset.rp === p));
+}
+$("rseg").onclick = (e) => { const b = e.target.closest("[data-rp]"); if (b) { rp = b.dataset.rp; renderReport(); } };
+$("rwallet").addEventListener("change", renderReport);
+
+// Kalender pengingat: cicilan, pesanan, target tabungan, dan pengingat sendiri
+let calM = new Date(); calM.setDate(1); let calSel = today();
+function eventsOn(ds) {
+  const [y, m, d] = ds.split("-").map(Number), last = new Date(y, m, 0).getDate(), ev = [];
+  ins.forEach((x) => { if (remainOf(x) > 0 && Math.min(Number(x.due_day) || 1, last) === d) ev.push({ t: "ins", l: `Jatuh tempo cicilan: ${x.name} (${fmt(x.monthly_amount)})` }); });
+  ords.forEach((o) => { if (!o.done && o.schedule_date === ds) ev.push({ t: "ord", l: `Pesanan ${o.customer_name}` }); });
+  savings.forEach((g) => { if (g.target_date === ds) ev.push({ t: "sv", l: `Target tabungan: ${g.name}` }); });
+  myRems().forEach((r) => { if (r.date === ds) ev.push({ t: "rem", l: r.title, id: r.id }); });
+  return ev;
+}
+function renderCalendar() {
+  const y = calM.getFullYear(), m = calM.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  $("caltitle").textContent = calM.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  let h = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((n) => `<b class="dow">${n}</b>`).join("") + "<i></i>".repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const ds = `${y}-${pad(m + 1)}-${pad(d)}`, dots = [...new Set(eventsOn(ds).map((e) => e.t))].map((t) => `<span class="dot d-${t}"></span>`).join("");
+    h += `<button class="day${ds === today() ? " td" : ""}${ds === calSel ? " sel" : ""}" data-day="${ds}">${d}<span class="dots">${dots}</span></button>`;
+  }
+  $("calgrid").innerHTML = h;
+  $("calday").textContent = fmtDate(calSel); $("remdate").value = calSel;
+  $("callist").innerHTML = eventsOn(calSel).map((e) => `<div class="pl"><span class="dot d-${e.t}"></span><span style="flex:1">${esc(e.l)}</span>${e.id ? `<button class="danger small" data-remdel="${e.id}" aria-label="Hapus pengingat">✕</button>` : ""}</div>`).join("") || '<p class="muted">Tidak ada agenda di tanggal ini.</p>';
+}
+$("calgrid").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b) { calSel = b.dataset.day; renderCalendar(); } };
+$("calprev").onclick = () => { calM.setMonth(calM.getMonth() - 1); renderCalendar(); };
+$("calnext").onclick = () => { calM.setMonth(calM.getMonth() + 1); renderCalendar(); };
+$("addrem").onclick = (e) => busy(e.currentTarget, async () => {
+  const t = $("remtitle").value.trim(), d = $("remdate").value;
+  if (!t || !d) return toast("Isi judul dan tanggal pengingat.", true);
+  await saveMeta({ reminders: [...myRems(), { id: Date.now().toString(36), title: t.slice(0, 80), date: d }] });
+  $("remtitle").value = ""; calSel = d; calM = new Date(d + "T00:00:00"); calM.setDate(1);
+  renderCalendar(); render(); toast("Pengingat ditambahkan.");
+});
+$("callist").onclick = (e) => { const b = e.target.closest("[data-remdel]"); if (b) busy(b, async () => { await saveMeta({ reminders: myRems().filter((r) => r.id !== b.dataset.remdel) }); renderCalendar(); render(); }); };
+
+// Dropdown kustom beranimasi (menggantikan daftar bawaan browser)
+const SELV = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+function closeDD(except) { document.querySelectorAll(".dd.open").forEach((d) => d !== except && d.classList.remove("open")); }
+function enhance(sel) {
+  if (sel.dataset.dd) return; sel.dataset.dd = "1";
+  const w = document.createElement("div"), b = document.createElement("button"), l = document.createElement("div");
+  w.className = "dd"; b.type = "button"; b.className = "ddb"; b.setAttribute("aria-haspopup", "listbox"); l.className = "ddl"; l.setAttribute("role", "listbox");
+  sel.parentNode.insertBefore(w, sel); w.append(b, l, sel); sel.classList.add("ddsel"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  const opt = (o) => `<div class="ddo${o.value === sel.value ? " on" : ""}" role="option" data-v="${esc(o.value)}">${esc(o.text)}</div>`;
+  const refresh = () => {
+    b.textContent = sel.options[sel.selectedIndex]?.text || ""; b.dataset.empty = sel.value === "" ? "1" : "";
+    l.innerHTML = [...sel.children].map((c) => c.tagName === "OPTGROUP" ? `<div class="ddg">${esc(c.label)}</div>` + [...c.children].map(opt).join("") : opt(c)).join("");
+  };
+  b.onclick = (e) => {
+    e.stopPropagation(); const open = !w.classList.contains("open"); closeDD(w);
+    if (open) { const r = b.getBoundingClientRect(); w.classList.toggle("up", innerHeight - r.bottom < 280 && r.top > 280); }
+    w.classList.toggle("open", open); if (open) l.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  };
+  l.onclick = (e) => { const o = e.target.closest(".ddo"); if (!o) return; SELV.set.call(sel, o.dataset.v); refresh(); w.classList.remove("open"); sel.dispatchEvent(new Event("change", { bubbles: true })); };
+  Object.defineProperty(sel, "value", { get() { return SELV.get.call(this); }, set(v) { SELV.set.call(this, v); refresh(); }, configurable: true });
+  new MutationObserver(refresh).observe(sel, { childList: true, subtree: true });
+  sel.addEventListener("change", refresh); refresh();
+}
+document.addEventListener("click", () => closeDD());
+document.querySelectorAll("select").forEach(enhance);
+
+// ====== v6: dashboard satu kartu + grafik periode, jam, PIN, ekspor laporan ======
+let lastRep = null;
+const compactRp = (x) => (x < 0 ? "-" : "") + "Rp" + new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(Math.abs(x));
+const clockTick = () => { const n = new Date(); $("clock").textContent = n.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · " + n.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }); };
+clockTick(); setInterval(clockTick, 15000);
+
+// Progres tabungan + grafik saldo (pemasukan - pengeluaran) per periode
+function renderBoard() {
+  const T = savings.reduce((s, g) => s + (Number(g.target_amount) || 0), 0), S = savings.reduce((s, g) => s + Math.min(Number(g.saved_amount) || 0, Number(g.target_amount) || 0), 0), pc = T > 0 ? Math.round((S / T) * 100) : 0;
+  $("svpct").textContent = T ? pc + "%" : "–"; $("svbar").style.width = pc + "%";
+  $("svtxt").textContent = T ? `${fmt(S)} dari ${fmt(T)} · ${savings.length} target` : "Belum ada target tabungan. Buat di menu Target.";
+  [["day", 7], ["week", 6], ["month", 6], ["year", 4]].forEach(([p, n]) => miniChart(p, n));
+}
+const shortLbl = (k, p) => p === "day" ? k.slice(8) : p === "week" ? k.slice(8) + "/" + k.slice(5, 7) : p === "month" ? new Date(k + "-01T00:00:00").toLocaleDateString("id-ID", { month: "short" }) : k;
+function miniChart(p, n) {
+  const keys = plist(p).slice(0, n).reverse();
+  const v = keys.map((k) => tx.filter((x) => x.transaction_date && pkey(x.transaction_date, p) === k).reduce((s, x) => s + (x.type === "income" ? 1 : -1) * Number(x.amount), 0));
+  const hi = Math.max(0, ...v), lo = Math.min(0, ...v), sc = 50 / (hi - lo || 1), y0 = 6 + hi * sc, bw = 200 / n;
+  const bars = v.map((x, i) => { const h = Math.max(Math.abs(x) * sc, x ? 2 : 0); return `<rect x="${i * bw + bw * 0.18}" y="${x >= 0 ? y0 - h : y0}" width="${bw * 0.64}" height="${h}" rx="3" fill="${x >= 0 ? "#5fd39a" : "#ff6b80"}"><title>${shortLbl(keys[i], p)}: ${fmt(x)}</title></rect><text x="${i * bw + bw / 2}" y="76" text-anchor="middle" font-size="9" fill="#a5b5d1">${shortLbl(keys[i], p)}</text>`; }).join("");
+  $("mc-" + p).innerHTML = `<svg viewBox="0 0 200 80" role="img" aria-label="Grafik saldo ${p}"><line x1="0" x2="200" y1="${y0}" y2="${y0}" stroke="rgba(255,255,255,.2)"/>${bars}</svg>`;
+  const last = v[v.length - 1]; $("mv-" + p).textContent = compactRp(last); $("mv-" + p).className = last < 0 ? "out" : "in";
+}
+
+// ---------- PIN (kunci lokal di perangkat; password tetap jalur utama) ----------
+const PINK = () => "dw_pin_" + user.id, hasPin = () => !!(user && localStorage.getItem(PINK()));
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function hashPin(pin, salt) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 100000, hash: "SHA-256" }, k, 256));
+}
+let pinMode = "unlock", pinBuf = "", pinFirst = "", pinFails = 0;
+const lockOpen = () => !$("lock").classList.contains("hidden");
+const pinDots = () => ($("lkdots").innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < pinBuf.length ? "on" : ""}"></i>`).join(""));
+function pinUI(mode, sub) {
+  if (!window.crypto?.subtle) return toast("PIN membutuhkan koneksi aman (https).", true);
+  pinMode = mode; pinBuf = ""; $("lock").classList.remove("hidden");
+  $("lktitle").textContent = { unlock: "Masukkan PIN", set1: "Buat PIN 6 angka", set2: "Ulangi PIN" }[mode];
+  $("lksub").textContent = sub || { unlock: "Buka DHEVIA WEALTH", set1: "Untuk membuka aplikasi lebih cepat di perangkat ini", set2: "Masukkan PIN yang sama sekali lagi" }[mode];
+  $("lkforgot").classList.toggle("hidden", mode !== "unlock"); $("lkskip").classList.toggle("hidden", mode === "unlock"); pinDots();
+}
+async function pinDone() {
+  const p = pinBuf; pinBuf = ""; pinDots();
+  if (pinMode === "unlock") {
+    const o = JSON.parse(localStorage.getItem(PINK()));
+    if ((await hashPin(p, o.s)) === o.h) { sessionStorage.dw_ok = "1"; pinFails = 0; $("lock").classList.add("hidden"); return; }
+    if (++pinFails >= 5) { localStorage.removeItem(PINK()); $("lock").classList.add("hidden"); toast("Terlalu banyak salah. Masuk lagi dengan password.", true); await sb.auth.signOut(); }
+    else $("lksub").textContent = `PIN salah (${pinFails}/5)`;
+  } else if (pinMode === "set1") { const f = p; pinUI("set2"); pinFirst = f; }
+  else if (p === pinFirst) {
+    const s = hex(crypto.getRandomValues(new Uint8Array(16)));
+    localStorage.setItem(PINK(), JSON.stringify({ s, h: await hashPin(p, s) })); sessionStorage.dw_ok = "1";
+    $("lock").classList.add("hidden"); toast("PIN aktif. Lain kali masuk cukup dengan PIN.");
+  } else pinUI("set1", "PIN tidak sama. Coba lagi.");
+}
+function pinKey(k) {
+  if (!lockOpen()) return;
+  if (k === "del") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 6) pinBuf += k;
+  pinDots(); if (pinBuf.length === 6) pinDone();
+}
+$("lkpad").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "del"].map((k) => k === "" ? '<span></span>' : `<button type="button" data-k="${k}" aria-label="${k === "del" ? "Hapus" : k}">${k === "del" ? "⌫" : k}</button>`).join("");
+$("lkpad").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) pinKey(b.dataset.k); };
+document.addEventListener("keydown", (e) => { if (!lockOpen()) return; if (/^\d$/.test(e.key)) pinKey(e.key); else if (e.key === "Backspace") pinKey("del"); });
+$("lkskip").onclick = () => { if (user) localStorage.setItem("dw_skip_" + user.id, "1"); $("lock").classList.add("hidden"); };
+$("lkforgot").onclick = async () => { localStorage.removeItem(PINK()); sessionStorage.removeItem("dw_ok"); $("lock").classList.add("hidden"); await sb.auth.signOut(); };
+const markFresh = () => (sessionStorage.dw_fresh = Date.now());
+["login", "signup", "google"].forEach((id) => $(id).addEventListener("click", markFresh));
+function onAuthLock() {
+  if (!user) { sessionStorage.removeItem("dw_ok"); $("lock").classList.add("hidden"); return; }
+  const fresh = Date.now() - Number(sessionStorage.dw_fresh || 0) < 180000; sessionStorage.removeItem("dw_fresh");
+  if (fresh) sessionStorage.dw_ok = "1";
+  if (lockOpen()) return;
+  if (hasPin()) { if (sessionStorage.dw_ok !== "1") pinUI("unlock"); }
+  else if (fresh && !localStorage.getItem("dw_skip_" + user.id)) pinUI("set1");
+}
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hasPin() && hiddenAt && Date.now() - hiddenAt > 300000) { sessionStorage.removeItem("dw_ok"); if (!lockOpen()) pinUI("unlock"); }
+});
+$("avatar").addEventListener("click", () => { const h = hasPin(); $("pinbtn").textContent = h ? "Ubah PIN" : "Buat PIN"; $("pindel").classList.toggle("hidden", !h); });
+$("pinbtn").onclick = () => { setDrawer(false); pinUI("set1"); };
+$("pindel").onclick = async () => { setDrawer(false); if (await ask({ title: "Hapus PIN?", text: "Anda akan memakai password saat membuka aplikasi.", ok: "Hapus" })) { localStorage.removeItem(PINK()); toast("PIN dihapus."); } };
+
+// ---------- Ekspor laporan: CSV, PDF, WhatsApp ----------
+const PN = { day: "Harian", week: "Mingguan", month: "Bulanan", year: "Tahunan" };
+const repName = () => `Laporan ${PN[lastRep.p]} · ${lastRep.w === "business" ? "Dompet usaha" : "Dompet pribadi"}`;
+const repFile = (ext) => `laporan-${PN[lastRep.p].toLowerCase()}-${today()}.${ext}`;
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+$("rcsv").onclick = () => {
+  if (!lastRep) return toast("Belum ada data laporan.", true);
+  const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+  const lines = [[q(repName())], ["Periode", "Pemasukan", "Pengeluaran", "Selisih"], ...lastRep.rows.map((r) => [q(plabel(r.k, lastRep.p)), r.i, r.o, r.i - r.o])];
+  download(new Blob(["\ufeff" + lines.map((l) => l.join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }), repFile("csv")); toast("CSV diunduh.");
+};
+const loadPdf = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"; s.onload = ok; s.onerror = () => no(Error("Pustaka PDF tidak dapat dimuat. Periksa internet.")); document.head.appendChild(s); });
+$("rpdf").onclick = (e) => busy(e.currentTarget, async () => {
+  if (!lastRep) return toast("Belum ada data laporan.", true);
+  await loadPdf(); const d = new window.jspdf.jsPDF(), L = lastRep;
+  d.setFontSize(16); d.text(repName().replace("·", "-"), 14, 18);
+  d.setFontSize(9); d.text(`${nameOf()} - dicetak ${new Date().toLocaleString("id-ID")}`, 14, 25);
+  const cols = [[14, "Periode", "left"], [112, "Pemasukan", "right"], [152, "Pengeluaran", "right"], [196, "Selisih", "right"]]; let y = 36;
+  const head = () => { d.setFontSize(10); d.setFont(undefined, "bold"); cols.forEach(([x, t, a]) => d.text(t, x, y, { align: a })); d.line(14, y + 2, 196, y + 2); d.setFont(undefined, "normal"); y += 9; }; head();
+  L.rows.forEach((r) => { if (y > 280) { d.addPage(); y = 20; head(); } [plabel(r.k, L.p), fmt(r.i), fmt(r.o), fmt(r.i - r.o)].forEach((t, i) => d.text(t, cols[i][0], y, { align: cols[i][2] })); y += 8; });
+  const ti = L.rows.reduce((s, r) => s + r.i, 0), to = L.rows.reduce((s, r) => s + r.o, 0);
+  d.line(14, y - 4, 196, y - 4); d.setFont(undefined, "bold"); ["Total", fmt(ti), fmt(to), fmt(ti - to)].forEach((t, i) => d.text(t, cols[i][0], y + 2, { align: cols[i][2] }));
+  d.save(repFile("pdf")); toast("PDF diunduh.");
+});
+$("rwa").onclick = () => {
+  if (!lastRep) return toast("Belum ada data laporan.", true);
+  const L = lastRep, c = L.rows[0], per = { day: "hari ini", week: "minggu ini", month: "bulan ini", year: "tahun ini" }[L.p];
+  const t = [`*${repName()}*`, `Periode: ${per}`, `Pemasukan: ${fmt(c.i)}`, `Pengeluaran: ${fmt(c.o)}`, `Selisih: ${fmt(c.i - c.o)}`, "", "*Periode sebelumnya*", ...L.rows.slice(1, 6).map((r) => `• ${plabel(r.k, L.p)}: +${fmt(r.i)} / -${fmt(r.o)}`), "", "_DHEVIA WEALTH_"].join("\n");
+  window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
+};
+renderBoard();
