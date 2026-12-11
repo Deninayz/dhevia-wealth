@@ -1,14 +1,45 @@
-const V = "dhevia-v2";
-const SHELL = ["./", "index.html", "style.css", "app.js", "supabase-config.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
-self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
-self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
-self.addEventListener("fetch", (e) => {
-  const r = e.request, u = new URL(r.url);
-  if (r.method !== "GET") return;
-  const cdn = u.hostname === "cdn.jsdelivr.net" && u.pathname.includes("supabase-js");
-  if (u.origin !== location.origin && !cdn) return; // Supabase dan API kurs selalu lewat jaringan
-  const save = (res) => { if (res.ok || res.type === "opaque") { const cp = res.clone(); caches.open(V).then((c) => c.put(r, cp)); } return res; };
-  if (cdn) return e.respondWith(caches.match(r).then((hit) => hit || fetch(r).then(save)));
-  // File aplikasi: jaringan dulu agar pembaruan langsung terlihat, cache jika offline
-  e.respondWith(fetch(r).then(save).catch(() => caches.match(r).then((hit) => hit || caches.match("index.html"))));
+const CACHE_NAME = "dhevia-wealth-shell-v2";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./style.css",
+  "./app.js",
+  "./supabase-config.js",
+  "./manifest.json",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  // Supabase/auth/API requests must always go to the network.
+  if (url.origin !== self.location.origin || request.method !== "GET") return;
+
+  event.respondWith(
+    fetch(request).then((response) => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    }).catch(() => caches.match(request).then((cached) => cached || caches.match("./index.html")))
+  );
 });
