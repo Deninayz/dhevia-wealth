@@ -379,7 +379,7 @@ $("month").onchange = render;
 
 // ---------- Navigasi (bar bawah) ----------
 function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
-const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members"];
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme"];
 let curView = "dashboard";
 function go(id) {
   if (!$(id)) return;
@@ -388,7 +388,7 @@ function go(id) {
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
   document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -609,7 +609,7 @@ function drawDonut() {
   const segs = ent.map(([k, v], i) => { const len = (v / total) * C; const s = `<circle class="dseg" r="${R}" cx="100" cy="100" fill="none" stroke="${PAL[i % PAL.length]}" stroke-width="28" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)" style="animation-delay:${i * 90}ms"><title>${esc(k)}: ${fmt(v)}</title></circle>`; off += len; return s; }).join("");
   const leg = ent.map(([k, v], i) => `<span><i style="background:${PAL[i % PAL.length]}"></i>${esc(k)} · ${Math.round((v / total) * 100)}%</span>`).join("");
   const compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(total);
-  $("chart").innerHTML = `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Diagram lingkaran pengeluaran per dompet"><circle r="${R}" cx="100" cy="100" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="28"/>${segs}<text x="100" y="95" text-anchor="middle" font-size="11" fill="#a5b5d1">Total keluar</text><text x="100" y="115" text-anchor="middle" font-size="16" font-weight="800" fill="#e9efff">${compact}</text></svg><div class="legend col">${leg}</div></div>`;
+  $("chart").innerHTML = `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Diagram lingkaran pengeluaran per dompet"><circle r="${R}" cx="100" cy="100" fill="none" style="stroke:var(--line)" stroke-width="28"/>${segs}<text x="100" y="95" text-anchor="middle" font-size="11" style="fill:var(--muted)">Total keluar</text><text x="100" y="115" text-anchor="middle" font-size="16" font-weight="800" style="fill:var(--text)">${compact}</text></svg><div class="legend col">${leg}</div></div>`;
 }
 
 // Dompet = kategori baru (disimpan di metadata akun, tanpa tabel baru)
@@ -754,8 +754,8 @@ function miniChart(p, n) {
   const keys = plist(p).slice(0, n).reverse();
   const v = keys.map((k) => tx.filter((x) => x.transaction_date && pkey(x.transaction_date, p) === k).reduce((s, x) => s + (x.type === "income" ? 1 : -1) * Number(x.amount), 0));
   const hi = Math.max(0, ...v), lo = Math.min(0, ...v), sc = 50 / (hi - lo || 1), y0 = 6 + hi * sc, bw = 200 / n;
-  const bars = v.map((x, i) => { const h = Math.max(Math.abs(x) * sc, x ? 2 : 0); return `<rect x="${i * bw + bw * 0.18}" y="${x >= 0 ? y0 - h : y0}" width="${bw * 0.64}" height="${h}" rx="3" fill="${x >= 0 ? "#5fd39a" : "#ff6b80"}"><title>${shortLbl(keys[i], p)}: ${fmt(x)}</title></rect><text x="${i * bw + bw / 2}" y="76" text-anchor="middle" font-size="9" fill="#a5b5d1">${shortLbl(keys[i], p)}</text>`; }).join("");
-  $("mc-" + p).innerHTML = `<svg viewBox="0 0 200 80" role="img" aria-label="Grafik saldo ${p}"><line x1="0" x2="200" y1="${y0}" y2="${y0}" stroke="rgba(255,255,255,.2)"/>${bars}</svg>`;
+  const bars = v.map((x, i) => { const h = Math.max(Math.abs(x) * sc, x ? 2 : 0); return `<rect x="${i * bw + bw * 0.18}" y="${x >= 0 ? y0 - h : y0}" width="${bw * 0.64}" height="${h}" rx="3" style="fill:${x >= 0 ? "var(--in)" : "var(--out)"}"><title>${shortLbl(keys[i], p)}: ${fmt(x)}</title></rect><text x="${i * bw + bw / 2}" y="76" text-anchor="middle" font-size="9" style="fill:var(--muted)">${shortLbl(keys[i], p)}</text>`; }).join("");
+  $("mc-" + p).innerHTML = `<svg viewBox="0 0 200 80" role="img" aria-label="Grafik saldo ${p}"><line x1="0" x2="200" y1="${y0}" y2="${y0}" style="stroke:var(--line)"/>${bars}</svg>`;
   const last = v[v.length - 1]; $("mv-" + p).textContent = compactRp(last); $("mv-" + p).className = last < 0 ? "out" : "in";
 }
 
@@ -945,3 +945,46 @@ document.addEventListener("click", (e) => {
     toast("Transaksi diubah."); await fetchData();
   });
 });
+
+// ====== v8: tema tampilan ======
+const THEME_KEY = "dw_theme";
+const hex2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (a) => "#" + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const mixHex = (a, b, t) => { const x = hex2(a), y = hex2(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
+const lumOf = (h) => { const [r, g, b] = hex2(h).map((v) => v / 255).map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function customVars(c) { // warna pilihan pengguna -> variabel tema; teks otomatis dijaga agar tetap terbaca
+  const dark = lumOf(c.bg) < 0.4; let text = c.text, fixed = false;
+  if (contrast(text, c.bg) < 4.5 || contrast(text, c.surface) < 4.5) { text = dark ? "#f1f5fb" : "#17202f"; fixed = true; }
+  let muted = mixHex(text, c.surface, 0.3); for (let t = 0.2; contrast(muted, c.surface) < 4.5 && t >= 0; t -= 0.1) muted = mixHex(text, c.surface, t);
+  let a2 = dark ? mixHex(c.accent, "#ffffff", 0.25) : mixHex(c.accent, "#000000", 0.2);
+  for (let i = 0; i < 5 && contrast(a2, c.surface) < 4.5; i++) a2 = mixHex(a2, dark ? "#ffffff" : "#000000", 0.2);
+  return { dark, fixed, vars: { "--bg": c.bg, "--surface": c.surface, "--text": text, "--muted": muted, "--accent": c.accent, "--accent2": a2, "--on-accent": lumOf(c.accent) > 0.45 ? "#0f1b2d" : "#ffffff", "--in": dark ? "#5fd39a" : "#14804a", "--out": dark ? "#ff8fa3" : "#c62839", "--warn": dark ? "#f5b84a" : "#8f5a00", "--hi": dark ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.85)" } };
+}
+let theme = (() => { try { return JSON.parse(localStorage.getItem(THEME_KEY)); } catch { return null; } })() || { id: "dhevia", dim: 0 };
+const cssVar = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+function saveTheme() { try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch {} }
+function applyTheme() {
+  const root = document.documentElement, keys = ["--bg", "--surface", "--text", "--muted", "--accent", "--accent2", "--on-accent", "--in", "--out", "--warn", "--hi"];
+  keys.forEach((k) => root.style.removeProperty(k)); root.dataset.theme = theme.id; let dark = theme.id !== "terang", fixed = false;
+  if (theme.id === "kustom" && theme.c) { const r = customVars(theme.c); Object.entries(r.vars).forEach(([k, v]) => root.style.setProperty(k, v)); dark = r.dark; fixed = r.fixed; theme.vars = r.vars; theme.dark = dark; }
+  root.style.colorScheme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", cssVar("--bg") || "#071225");
+  $("dim").style.opacity = (theme.dim || 0) / 100;
+  $("cnote").textContent = fixed ? "Warna teks disesuaikan otomatis agar tetap terbaca di latar ini." : "";
+}
+function renderThemeUI() {
+  document.querySelectorAll("[data-theme-pick]").forEach((b) => b.classList.toggle("on", b.dataset.themePick === theme.id));
+  $("custbox").classList.toggle("hidden", theme.id !== "kustom");
+  if (theme.c) [["cAccent", "accent"], ["cBg", "bg"], ["cSurf", "surface"], ["cText", "text"]].forEach(([id, k]) => ($(id).value = theme.c[k]));
+  $("dimr").value = theme.dim || 0; $("dimv").textContent = (theme.dim || 0) + "%";
+}
+document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () => {
+  const id = b.dataset.themePick;
+  if (id === "kustom" && !theme.c) theme.c = { accent: cssVar("--accent"), bg: cssVar("--bg"), surface: cssVar("--surface"), text: cssVar("--text") }; // mulai dari tema yang sedang dipakai
+  theme.id = id; applyTheme(); saveTheme(); renderThemeUI();
+}));
+[["cAccent", "accent"], ["cBg", "bg"], ["cSurf", "surface"], ["cText", "text"]].forEach(([id, k]) => $(id).addEventListener("input", (e) => { theme.c[k] = e.target.value; applyTheme(); saveTheme(); }));
+$("dimr").addEventListener("input", (e) => { theme.dim = Number(e.target.value); $("dimv").textContent = theme.dim + "%"; applyTheme(); saveTheme(); });
+$("themereset").onclick = () => { theme = { id: "dhevia", dim: 0 }; applyTheme(); saveTheme(); renderThemeUI(); toast("Tema dikembalikan ke Dhevia."); };
+applyTheme(); renderThemeUI();
