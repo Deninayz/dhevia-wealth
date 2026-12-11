@@ -116,6 +116,7 @@ function showState() {
 }
 
 async function fetchData() {
+  if (!user || !(await loadHousehold())) return;
   const [a, b, c, d, e, f, g] = await Promise.all([
     sb.from("transactions").select("*").order("transaction_date", { ascending: false }).order("created_at", { ascending: false }),
     sb.from("installments").select("*").order("created_at", { ascending: false }),
@@ -180,9 +181,9 @@ function render() {
 
   $("txlist").innerHTML = tx.slice(0, 5).map((x) => `
     <div class="item">
-      <span class="info">${badge(x.payment_method)}<b>${esc(x.name)}</b><br><span class="muted">${fmtDate(x.transaction_date)}${x.account_name ? " · " + esc(x.account_name) : ""}</span></span>
+      <span class="info">${badge(x.payment_method)}<b>${esc(x.name)}</b><br><span class="muted">${fmtDate(x.transaction_date)}${x.account_name ? " · " + esc(x.account_name) : ""}${esc(who(x))}</span></span>
       <span class="side"><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b>
-      <button class="danger small" data-deltx="${x.id}" aria-label="Hapus transaksi">Hapus</button></span>
+      <button class="secondary small" data-edtx="${x.id}" aria-label="Ubah transaksi">Ubah</button> <button class="danger small" data-deltx="${x.id}" aria-label="Hapus transaksi">Hapus</button></span>
     </div>`).join("") || '<p class="muted">Belum ada transaksi. Tambahkan yang pertama di atas.</p>';
 
   $("inslist").innerHTML = ins.map((x) => {
@@ -232,7 +233,7 @@ const nameOf = () => {
 };
 const waktu = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? "pagi" : h >= 11 && h < 15 ? "siang" : h >= 15 && h < 18 ? "sore" : "malam"; };
 function updateGreeting() { if (!user) return; const n = nameOf() || user.email; $("greet").textContent = `Selamat ${waktu()}`; $("dname").textContent = n; $("avatar").textContent = n.charAt(0).toUpperCase(); }
-const limitOf = () => Number(user?.user_metadata?.expense_limit) || 0;
+const limitOf = () => Number(appCfg().expense_limit) || 0;
 
 function dashExtras(income, expense) {
   updateGreeting();
@@ -378,7 +379,7 @@ $("month").onchange = render;
 
 // ---------- Navigasi (bar bawah) ----------
 function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
-const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar"];
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members"];
 let curView = "dashboard";
 function go(id) {
   if (!$(id)) return;
@@ -387,7 +388,7 @@ function go(id) {
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
   document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -407,7 +408,7 @@ const CAT = { tx: "Transaksi", biz: "Usaha", kredit: "Kredit", tabungan: "Tabung
 let hf = "tx";
 function renderHistory() {
   const r = [];
-  tx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "tx", n: x.name, m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-deltx", id: x.id }));
+  tx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "tx", n: x.name + who(x), m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-deltx", id: x.id }));
   btx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "biz", n: x.name, m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-delbx", id: x.id }));
   opay.forEach((p) => { const o = ords.find((x) => x.id === p.order_id); r.push({ d: p.payment_date, k: p.created_at, c: "biz", n: `${o ? o.customer_name : "Pelanggan"} · ${kindLbl[p.kind] || "Bayar"}`, m: p.payment_method, s: 1, a: p.amount }); });
   ipay.forEach((p) => { const i = ins.find((x) => x.id === p.installment_id); r.push({ d: p.payment_date, k: p.created_at, c: "kredit", n: `Cicilan · ${i ? i.name : ""}`, m: p.payment_method, s: -1, a: p.amount }); });
@@ -415,7 +416,7 @@ function renderHistory() {
   r.sort((a, b) => ((b.d || "") + (b.k || "")).localeCompare((a.d || "") + (a.k || "")));
   $("hchips").innerHTML = Object.entries(CAT).map(([k, l]) => `<button class="chip${hf === k ? " on" : ""}" data-hf="${k}">${l}</button>`).join("");
   const rows = r.filter((x) => x.c === hf);
-  $("hbody").innerHTML = rows.map((x) => `<tr><td>${fmtDate(x.d)}</td><td>${badge(x.m)}${esc(x.n)}</td><td><span class="tag cat-${x.c}">${CAT[x.c]}</span></td><td class="r ${x.s > 0 ? "in" : x.s < 0 ? "out" : "sv"}">${x.s > 0 ? "+" : x.s < 0 ? "−" : ""}${fmt(x.a)}</td><td>${x.del ? `<button class="danger small" ${x.del}="${x.id}" aria-label="Hapus">✕</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada riwayat.</td></tr>';
+  $("hbody").innerHTML = rows.map((x) => `<tr><td>${fmtDate(x.d)}</td><td>${badge(x.m)}${esc(x.n)}</td><td><span class="tag cat-${x.c}">${CAT[x.c]}</span></td><td class="r ${x.s > 0 ? "in" : x.s < 0 ? "out" : "sv"}">${x.s > 0 ? "+" : x.s < 0 ? "−" : ""}${fmt(x.a)}</td><td>${x.c === "tx" ? `<button class="secondary small" data-edtx="${x.id}" aria-label="Ubah">✎</button> ` : ""}${x.del ? `<button class="danger small" ${x.del}="${x.id}" aria-label="Hapus">✕</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada riwayat.</td></tr>';
 }
 document.addEventListener("click", (e) => { const c = e.target.closest("[data-hf]"); if (c) { hf = c.dataset.hf; renderHistory(); } });
 
@@ -585,8 +586,13 @@ else sb.auth.onAuthStateChange((_e, s) => {
 
 // ====== v5: diagram lingkaran, dompet/kategori, dana pendidikan, laporan, kalender, dropdown animasi ======
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-async function saveMeta(patch) { const r = await sb.auth.updateUser({ data: patch }); if (r.error) throw r.error; user = r.data.user; }
-const myRems = () => user?.user_metadata?.reminders || [];
+async function saveMeta(patch) {
+  if (legacy || !hh) { const u = await sb.auth.updateUser({ data: patch }); if (u.error) throw u.error; user = u.data.user; return; }
+  const s = { ...(hh?.settings || {}), ...patch }; Object.keys(patch).forEach((k) => patch[k] == null && delete s[k]);
+  const r = await sb.from("households").update({ settings: s }).eq("id", hh.id).select().single();
+  if (r.error) throw r.error; hh = r.data;
+}
+const myRems = () => appCfg().reminders || [];
 if (!$("savelimit").onclick) $("savelimit").onclick = (e) => busy(e.currentTarget, async () => {
   const v = parseNum($("limit").value); await saveMeta({ expense_limit: Number.isFinite(v) && v > 0 ? v : null });
   toast(Number.isFinite(v) && v > 0 ? "Batas pengeluaran disimpan." : "Batas pengeluaran dihapus."); render();
@@ -608,7 +614,7 @@ function drawDonut() {
 
 // Dompet = kategori baru (disimpan di metadata akun, tanpa tabel baru)
 const DEFW = ["Umum", "Makan & minum", "Transport", "Belanja", "Tagihan", "Hiburan", "Kesehatan", "Pendidikan"];
-const walletsAll = () => [...new Set([...DEFW, ...(user?.user_metadata?.wallets || []), ...tx.map((x) => x.account_name).filter(Boolean)])];
+const walletsAll = () => [...new Set([...DEFW, ...(appCfg().wallets || []), ...tx.map((x) => x.account_name).filter(Boolean)])];
 function fillWallets(keep) {
   const s = $("txaccount"), v = keep ?? s.value, all = walletsAll();
   s.innerHTML = all.map((w) => `<option>${esc(w)}</option>`).join(""); s.value = all.includes(v) ? v : "Umum";
@@ -617,7 +623,7 @@ $("addwallet").onclick = (e) => busy(e.currentTarget, async () => {
   const v = await ask({ title: "Dompet / kategori baru", text: "Contoh: Anak, Liburan, Zakat.", input: { placeholder: "Nama dompet" }, ok: "Tambah" });
   const n = (v || "").trim().slice(0, 30); if (!n) return;
   const ex = walletsAll().find((w) => w.toLowerCase() === n.toLowerCase());
-  if (!ex) await saveMeta({ wallets: [...(user.user_metadata?.wallets || []), n] });
+  if (!ex) await saveMeta({ wallets: [...(appCfg().wallets || []), n] });
   fillWallets(ex || n); toast(`Dompet ${ex || n} siap dipakai.`);
 });
 
@@ -797,7 +803,7 @@ $("lkforgot").onclick = async () => { localStorage.removeItem(PINK()); sessionSt
 const markFresh = () => (sessionStorage.dw_fresh = Date.now());
 ["login", "signup", "google"].forEach((id) => $(id).addEventListener("click", markFresh));
 function onAuthLock() {
-  if (!user) { sessionStorage.removeItem("dw_ok"); $("lock").classList.add("hidden"); return; }
+  if (!user) { sb.removeAllChannels(); rtChan = null; hh = null; me = null; appliedRole = ""; members = []; isAdmin = false; document.body.classList.remove("member", "canedit"); canEdit = false; $("onboard").classList.add("hidden"); sessionStorage.removeItem("dw_ok"); $("lock").classList.add("hidden"); return; }
   const fresh = Date.now() - Number(sessionStorage.dw_fresh || 0) < 180000; sessionStorage.removeItem("dw_fresh");
   if (fresh) sessionStorage.dw_ok = "1";
   if (lockOpen()) return;
@@ -844,3 +850,98 @@ $("rwa").onclick = () => {
   window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
 };
 renderBoard();
+
+// ====== v7: multi-pengguna (admin & anggota), sinkronisasi real-time ======
+// Catatan keamanan: menyembunyikan tombol hanya kosmetik. Pembatasan sebenarnya ada di RLS Supabase (migrasi-multiuser.sql).
+let canEdit = false, legacy = false, appliedRole = "", hh = null, me = null, members = [], isAdmin = false, rtChan = null, rtT = null;
+const who = (x) => members.length > 1 && x.created_by ? " · oleh " + (members.find((m) => m.user_id === x.created_by)?.display_name || "anggota") : "";
+
+const appCfg = () => hh?.settings || user?.user_metadata || {};
+async function loadHousehold() {
+  const r = await sb.from("household_members").select("*");
+  if (r.error) {
+    if (/does not exist|schema cache|42P01|PGRST205/i.test((r.error.code || "") + " " + (r.error.message || ""))) { // migrasi belum dijalankan: mode satu pengguna seperti sebelumnya
+      legacy = true; canEdit = true; hh = null; me = null; members = []; isAdmin = true; document.body.classList.remove("member"); document.body.classList.add("nomu"); $("onboard").classList.add("hidden"); return true;
+    }
+    toast(errId(r.error), true); return false;
+  }
+  legacy = false; document.body.classList.remove("nomu");
+  members = r.data || []; me = members.find((m) => m.user_id === user.id);
+  if (!me) { $("onboard").classList.remove("hidden"); return false; }
+  $("onboard").classList.add("hidden");
+  const h = await sb.from("households").select("*").eq("id", me.household_id).single();
+  if (h.error) { toast(errId(h.error), true); return false; }
+  hh = h.data; isAdmin = me.role === "admin"; document.body.classList.toggle("member", !isAdmin); canEdit = isAdmin || !!me.can_edit; document.body.classList.toggle("canedit", canEdit);
+  $("rolechip").classList.toggle("hidden", isAdmin); $("rolechip").textContent = me.can_edit ? "Anggota · boleh mengubah" : "Anggota · bisa mencatat";
+  if (appliedRole !== me.role + user.id) { applyRole(); appliedRole = me.role + user.id; } startRealtime();
+  if (nameOf() && me.display_name !== nameOf()) sb.rpc("set_my_name", { p_name: nameOf() });
+  if (isAdmin && !hh.settings?.migrated) { // salin pengaturan lama (batas, dompet, pengingat) dari akun ke household, sekali saja
+    const m = user.user_metadata || {}, p = { migrated: true };
+    ["expense_limit", "wallets", "reminders"].forEach((k) => { if (m[k] != null && hh.settings?.[k] == null) p[k] = m[k]; });
+    try { await saveMeta(p); } catch {}
+  }
+  return true;
+}
+function applyRole() { // adm = khusus admin; wr = butuh izin ubah. (Pembatasan sesungguhnya ada di RLS Supabase)
+  const mark = (el, c) => el && el.classList.add(c);
+  const txForm = $("addtx").closest(".formgrid"), insForm = $("addins").closest(".formgrid"); // anggota selalu boleh mencatat transaksi & membuat cicilan
+  document.querySelectorAll("#transactions .formgrid,#installments .formgrid,#business .formgrid,#customers .formgrid,#savings .formgrid,#calendar .formgrid,#dashboard .formgrid").forEach((f) => {
+    if (f === txForm || f === insForm) return;
+    const c = f.closest("#calendar,#dashboard") ? "adm" : "wr"; mark(f, c);
+    const p = f.previousElementSibling; if (p && /^H[23]$/.test(p.tagName) && /^(tambah|catat|buat|simpan)/i.test(p.textContent.trim())) mark(p, c);
+  });
+  mark($("addedu").closest("article"), "wr"); mark($("addwallet"), "adm");
+}
+function startRealtime() {
+  if (rtChan) return; rtChan = sb.channel("dw-" + hh.id);
+  ["transactions", "installments", "installment_payments", "orders", "order_payments", "savings_goals", "savings_contributions", "household_members", "households"]
+    .forEach((t) => rtChan.on("postgres_changes", { event: "*", schema: "public", table: t }, () => { clearTimeout(rtT); rtT = setTimeout(fetchData, 600); }));
+  rtChan.subscribe();
+}
+$("joinbtn").onclick = (e) => busy(e.currentTarget, async () => {
+  const c = $("joincode").value.trim(); if (!c) return toast("Masukkan kode bergabung.", true);
+  const r = await sb.rpc("join_household", { p_code: c }); if (r.error) throw r.error;
+  $("joincode").value = ""; toast("Berhasil bergabung sebagai anggota."); await fetchData();
+});
+$("mkhh").onclick = (e) => busy(e.currentTarget, async () => {
+  const r = await sb.rpc("create_household", { p_name: "Keluarga " + nameOf() }); if (r.error) throw r.error;
+  toast("Akun keluarga dibuat. Anda adalah admin."); await fetchData();
+});
+$("obout").onclick = () => sb.auth.signOut();
+document.addEventListener("click", (e) => { if (e.target.closest("#sheet [data-go]")) setDrawer(false); });
+$("avatar").addEventListener("click", () => { $("semail").textContent = legacy ? user.email : `${user.email} · ${isAdmin ? "Admin" : canEdit ? "Anggota (boleh mengubah)" : "Anggota"}`; });
+
+// ---------- Kelola anggota (khusus admin) ----------
+async function renderMembers() {
+  if (!isAdmin) return;
+  const r = await sb.from("invites").select("*").is("used_by", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
+  $("memlist").innerHTML = members.map((m) => { const self = m.user_id === user.id;
+    return `<div class="item"><span class="info"><b>${esc(m.display_name || "Pengguna")}</b>${self ? " (Anda)" : ""}<br><span class="muted">${m.role === "admin" ? "Admin" : m.can_edit ? "Anggota · boleh mengubah" : "Anggota · bisa mencatat"}</span></span><span class="side">${self ? "" : `${m.role === "member" ? `<button class="secondary small" data-medit="${m.user_id}" data-to="${m.can_edit ? 0 : 1}">${m.can_edit ? "Cabut izin ubah" : "Izinkan mengubah"}</button>` : ""}<button class="secondary small" data-mrole="${m.user_id}" data-to="${m.role === "admin" ? "member" : "admin"}">${m.role === "admin" ? "Jadikan anggota" : "Jadikan admin"}</button><button class="danger small" data-mdel="${m.user_id}">Keluarkan</button>`}</span></div>`; }).join("");
+  $("invlist").innerHTML = (r.data || []).map((i) => `<div class="item"><span class="info"><b>${esc(i.code)}</b><br><span class="muted">berlaku sampai ${fmtDate(i.expires_at.slice(0, 10))}</span></span><span class="side"><button class="wa small" data-invwa="${esc(i.code)}">WhatsApp</button><button class="danger small" data-invdel="${esc(i.code)}">Hapus</button></span></div>`).join("") || '<p class="muted">Belum ada kode aktif.</p>';
+}
+$("mkinvite").onclick = (e) => busy(e.currentTarget, async () => { const r = await sb.rpc("create_invite"); if (r.error) throw r.error; toast("Kode dibuat: " + r.data); renderMembers(); });
+$("members").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.invwa) window.open("https://wa.me/?text=" + encodeURIComponent(`Kode bergabung DHEVIA WEALTH: ${b.dataset.invwa}\nBuka ${location.origin}, daftar dengan email dan password Anda, lalu masukkan kode ini. Berlaku 7 hari.`), "_blank", "noopener");
+  else if (b.dataset.invdel) busy(b, async () => { const r = await sb.from("invites").delete().eq("code", b.dataset.invdel); if (r.error) throw r.error; renderMembers(); });
+  else if (b.dataset.medit) busy(b, async () => { const r = await sb.from("household_members").update({ can_edit: b.dataset.to === "1" }).eq("household_id", hh.id).eq("user_id", b.dataset.medit).select(); if (r.error) throw r.error; toast(b.dataset.to === "1" ? "Izin mengubah diberikan." : "Izin mengubah dicabut."); await fetchData(); renderMembers(); });
+  else if (b.dataset.mrole) busy(b, async () => { const r = await sb.from("household_members").update({ role: b.dataset.to }).eq("household_id", hh.id).eq("user_id", b.dataset.mrole).select(); if (r.error) throw r.error; await fetchData(); renderMembers(); });
+  else if (b.dataset.mdel) busy(b, async () => {
+    if (!(await ask({ title: "Keluarkan anggota?", text: "Ia tidak lagi bisa mengakses data keluarga.", ok: "Keluarkan", danger: true }))) return;
+    const r = await sb.from("household_members").delete().eq("household_id", hh.id).eq("user_id", b.dataset.mdel); if (r.error) throw r.error; await fetchData(); renderMembers();
+  });
+});
+
+// ---------- Ubah transaksi (admin, atau anggota yang diberi izin) ----------
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-edtx]"); if (!b) return;
+  busy(b, async () => {
+    const x = tx.find((t) => String(t.id) === b.dataset.edtx); if (!x) return;
+    const n = await ask({ title: "Ubah keterangan", input: { value: x.name }, ok: "Lanjut" }); if (n === null || !n.trim()) return;
+    const a = await ask({ title: "Ubah jumlah (Rp)", input: { value: fmtNum(x.amount), money: true }, ok: "Simpan" }); if (a === null) return;
+    const amt = parseNum(a); if (!(amt > 0)) return toast("Jumlah tidak valid.", true);
+    const r = await sb.from("transactions").update({ name: n.trim().slice(0, 120), amount: amt }).eq("id", x.id).select();
+    if (r.error) throw r.error; if (!r.data?.length) return toast("Anda tidak diizinkan mengubah transaksi ini.", true);
+    toast("Transaksi diubah."); await fetchData();
+  });
+});
