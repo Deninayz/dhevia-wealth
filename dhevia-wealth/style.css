@@ -270,3 +270,81 @@ article.block{padding:14px;border-radius:16px;margin:10px 0}
 .lkpad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;margin:6px 0}
 .lkpad button{width:72px;height:72px;border-radius:50%;padding:0;font-size:24px;font-weight:700;color:#fff;background:rgba(255,255,255,.08);border:1px solid var(--gb);box-shadow:none}
 .lkpad button:active{background:rgba(255,255,255,.2)}
+
+
+/* ===== DHEVIA WEALTH | Final visual layer: Navy / Silver / Electric Blue ===== */
+:root{
+  color-scheme:dark;
+  --dw-bg:#071225;--dw-surface:#101f36;--dw-surface2:#152943;
+  --dw-text:#edf4ff;--dw-muted:#9eb1cc;--dw-line:rgba(164,190,225,.18);
+  --dw-blue:#1677ff;--dw-blue2:#48a3ff;--dw-silver:#c8d3e2;
+}
+body{background:var(--dw-bg);color:var(--dw-text)}
+body::before{background:radial-gradient(45% 42% at 12% 12%,#1677ff40,transparent),radial-gradient(36% 38% at 88% 28%,#5d83c733,transparent),radial-gradient(40% 35% at 55% 100%,#1a4c8a22,transparent)}
+header{background:linear-gradient(180deg,rgba(7,18,37,.96),rgba(7,18,37,.72))}
+.panel,article,.item,.mbox,.bnav,.quick button,.twrap,.block{border-color:var(--dw-line)}
+.panel,article,.item,.mbox{background:linear-gradient(145deg,rgba(20,39,65,.96),rgba(12,27,48,.96))}
+input,select{background:rgba(5,16,33,.72);color:var(--dw-text);border-color:var(--dw-line)}
+input::placeholder{color:#8298b8}
+button{background:linear-gradient(135deg,var(--dw-blue),#075bd1);color:#fff}
+.secondary{background:rgba(174,195,222,.13);color:var(--dw-text);border:1px solid var(--dw-line)}
+.hero{background:linear-gradient(125deg,rgba(22,119,255,.34),rgba(93,131,199,.18) 58%,rgba(200,211,226,.07))}
+.bar i{background:linear-gradient(90deg,var(--dw-blue),var(--dw-blue2))}
+.bnav{background:rgba(12,28,50,.88)}
+.bnav button.active{background:rgba(22,119,255,.24);color:#fff}
+.quick svg{stroke:var(--dw-blue2)}
+.mark{border-color:var(--dw-blue2);color:var(--dw-blue2)}
+.brand-logo{display:block;width:74px;height:48px;object-fit:contain;flex:none}
+.brand b{letter-spacing:.045em;font-size:15px}
+.brand small{color:var(--dw-muted);letter-spacing:.01em}
+#auth .brand{gap:14px;align-items:center}
+#auth .brand-logo{width:88px;height:58px}
+
+/* Light appearance: follows the device setting unless data-theme is set manually. */
+@media(prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){color-scheme:light;--dw-bg:#f3f6fb;--dw-surface:#fff;--dw-surface2:#eaf0f8;--dw-text:#17263d;--dw-muted:#63748d;--dw-line:rgba(35,63,101,.14)}
+  :root:not([data-theme="dark"]) body{background:var(--dw-bg);color:var(--dw-text)}
+  :root:not([data-theme="dark"]) body::before{background:radial-gradient(45% 42% at 12% 12%,#1677ff12,transparent),radial-gradient(36% 38% at 88% 28%,#7e9fcf18,transparent)}
+  :root:not([data-theme="dark"]) header{background:rgba(243,246,251,.92)}
+  :root:not([data-theme="dark"]) .panel,
+  :root:not([data-theme="dark"]) article,
+  :root:not([data-theme="dark"]) .item,
+  :root:not([data-theme="dark"]) .mbox,
+  :root:not([data-theme="dark"]) .bnav,
+  :root:not([data-theme="dark"]) .quick button,
+  :root:not([data-theme="dark"]) .twrap,
+  :root:not([data-theme="dark"]) .block{background:#fff;color:var(--dw-text);border-color:var(--dw-line);box-shadow:0 8px 26px rgba(27,52,87,.07)}
+  :root:not([data-theme="dark"]) input,
+  :root:not([data-theme="dark"]) select{background:#f7f9fc;color:var(--dw-text);border-color:#d5deeb}
+  :root:not([data-theme="dark"]) select option{background:#fff;color:#17263d}
+  :root:not([data-theme="dark"]) .muted,
+  :root:not([data-theme="dark"]) .cards small,
+  :root:not([data-theme="dark"]) .who small{color:var(--dw-muted)}
+  :root:not([data-theme="dark"]) .secondary{background:#edf2f8;color:#263b59;border-color:#d8e1ed}
+  :root:not([data-theme="dark"]) .hero{background:linear-gradient(125deg,#e4efff,#f0f4fb 62%,#fff)}
+  :root:not([data-theme="dark"]) .hero small{color:#526987}
+  :root:not([data-theme="dark"]) .bal{color:#142b4b}
+  :root:not([data-theme="dark"]) .hsplit{border-color:var(--dw-line)}
+  :root:not([data-theme="dark"]) .bnav button{color:#62748e}
+  :root:not([data-theme="dark"]) .bnav button.active{background:#e5efff;color:#075bd1}
+  :root:not([data-theme="dark"]) .chip{background:#edf2f8;color:#425875}
+  :root:not([data-theme="dark"]) .chip.on{background:#1677ff;color:#fff}
+  :root:not([data-theme="dark"]) .tbl th{color:#60738e;border-color:var(--dw-line)}
+  :root:not([data-theme="dark"]) .tbl td{border-color:rgba(35,63,101,.09)}
+  :root:not([data-theme="dark"]) .lkpad button{color:#17263d;background:#e8eef7;border-color:#d5deeb}
+  :root:not([data-theme="dark"]) .lock{background:rgba(243,246,251,.97);color:#17263d}
+  :root:not([data-theme="dark"]) .lock p{color:#63748d}
+  :root:not([data-theme="dark"]) .mbox .muted{color:#63748d}
+}
+:root[data-theme="light"]{color-scheme:light;--dw-bg:#f3f6fb;--dw-text:#17263d;--dw-muted:#63748d;--dw-line:rgba(35,63,101,.14)}
+:root[data-theme="dark"]{color-scheme:dark}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+/* ===== v7: peran anggota ===== */
+.nomu #memberbtn,.member .adm,.member [data-deltx],.member [data-delbx],.member [data-delins],.member [data-svdel],.member [data-odel],.member [data-remdel]{display:none!important}
+.member:not(.canedit) .wr,.member:not(.canedit) [data-edtx],.member:not(.canedit) [data-svadd],.member:not(.canedit) [data-pay],.member:not(.canedit) [data-opay],.member:not(.canedit) [data-olunas],.member:not(.canedit) [data-odone]{display:none!important}
+#onboard input{max-width:300px;text-align:center;letter-spacing:.12em;text-transform:uppercase}
+#onboard button{min-width:260px}
+
+.rochip{display:inline-block;margin-top:3px;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;background:rgba(245,184,74,.18);color:#f5b84a;border:1px solid rgba(245,184,74,.35)}
+.rochip.hidden{display:none}
