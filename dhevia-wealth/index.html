@@ -20,10 +20,11 @@
 <body>
 <header id="hdr" class="hidden">
   <button id="avatar" class="avatar glass" aria-label="Akun dan pengaturan">D</button>
-  <div class="who"><small id="greet">Selamat datang</small><div class="nm"><b id="dname"></b><button id="editname" class="pen" aria-label="Ubah nama"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div><small id="clock"></small></div>
+  <div class="who"><small id="greet">Selamat datang</small><div class="nm"><b id="dname"></b><button id="editname" class="pen" aria-label="Ubah nama"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div><small id="clock"></small><span id="rolechip" class="rochip hidden">Anggota · bisa mencatat</span></div>
 </header>
-<div id="sheet" class="modal sheet hidden"><div class="mbox"><h3>Akun</h3><p id="semail" class="muted"></p><button id="pinbtn" class="secondary">Buat PIN</button><button id="pindel" class="secondary hidden">Hapus PIN</button><button id="install" class="secondary">Pasang aplikasi</button><button id="logout" class="danger">Keluar</button><button id="sclose" class="secondary">Tutup</button></div></div>
+<div id="sheet" class="modal sheet hidden"><div class="mbox"><h3>Akun</h3><p id="semail" class="muted"></p><button id="pinbtn" class="secondary">Buat PIN</button><button id="pindel" class="secondary hidden">Hapus PIN</button><button id="memberbtn" class="secondary adm" data-go="members">Kelola anggota</button><button id="install" class="secondary">Pasang aplikasi</button><button id="logout" class="danger">Keluar</button><button id="sclose" class="secondary">Tutup</button></div></div>
 <div id="lock" class="lock hidden"><div class="mark">D</div><h2 id="lktitle"></h2><p id="lksub" class="muted"></p><div id="lkdots" class="lkdots"></div><div id="lkpad" class="lkpad"></div><button id="lkforgot" class="linkbtn">Lupa PIN? Masuk dengan password</button><button id="lkskip" class="linkbtn hidden">Nanti saja</button></div>
+<div id="onboard" class="lock hidden"><div class="mark">D</div><h2>Selamat datang</h2><p class="muted">Gabung ke akun keluarga yang sudah ada, atau buat akun keluarga baru dan jadilah admin.</p><input id="joincode" placeholder="Kode bergabung" autocapitalize="characters" autocomplete="off" maxlength="12"><button id="joinbtn">Gabung dengan kode</button><button id="mkhh" class="secondary">Buat akun keluarga baru (saya admin)</button><button id="obout" class="linkbtn">Keluar</button></div>
 <nav id="bnav" class="bnav hidden" aria-label="Menu utama">
   <button data-go="dashboard" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span>Beranda</span></button>
   <button data-go="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Transaksi</span></button>
@@ -192,6 +193,10 @@
   <div class="legend"><span><i style="background:#ff6b80"></i>Cicilan</span><span><i style="background:#f5b84a"></i>Pesanan</span><span><i style="background:#59a8ff"></i>Target</span><span><i style="background:#5fd39a"></i>Pengingat</span></div>
   <article class="block"><h2 id="calday"></h2><div id="callist"></div>
     <div class="formgrid"><input id="remtitle" placeholder="Judul pengingat (mis. Bayar listrik)"><input id="remdate" type="date"><button id="addrem">Tambah pengingat</button></div></article>
+</div>
+<div id="members" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Anggota keluarga</h1>
+  <article class="block"><h2>Undang anggota</h2><p class="muted">Buat kode sekali pakai (berlaku 7 hari). Anggota mendaftar dengan email dan password sendiri, lalu memasukkan kode ini saat pertama masuk.</p><button id="mkinvite">Buat kode undangan</button><div id="invlist"></div></article>
+  <article class="block"><h2>Daftar anggota</h2><div id="memlist"></div></article>
 </div>
 </section>
 </main>
