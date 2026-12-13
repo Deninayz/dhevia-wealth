@@ -197,7 +197,7 @@ function render() {
     return `
     <div class="item">
       <span class="info"><b>${esc(x.name)}</b> <span class="muted">${esc(x.provider || "")}</span><br>
-        ${fmt(x.monthly_amount)} / bulan${x.tenor_months ? " · " + x.tenor_months + " bulan" : ""}<br>
+        ${fmt(x.monthly_amount)} / bulan${x.tenor_months ? " · " + x.tenor_months + " bulan" : ""}<br>${insLine(x)}
         <span class="bar"><i style="width:${pct}%"></i></span>
         Sisa: <b>${fmt(remain)}</b> · lunas ${pct}%<br><span class="muted">${remain > 0 ? due : "Lunas"}</span></span>
       <span class="side">
@@ -379,7 +379,7 @@ $("month").onchange = render;
 
 // ---------- Navigasi (bar bawah) ----------
 function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
-const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme"];
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme", "budget", "accounts"];
 let curView = "dashboard";
 function go(id) {
   if (!$(id)) return;
@@ -388,7 +388,7 @@ function go(id) {
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
   document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -743,7 +743,7 @@ const clockTick = () => { const n = new Date(); $("clock").textContent = n.toLoc
 clockTick(); setInterval(clockTick, 15000);
 
 // Progres tabungan + grafik saldo (pemasukan - pengeluaran) per periode
-function renderBoard() {
+var renderBoard = function renderBoard0() {
   const T = savings.reduce((s, g) => s + (Number(g.target_amount) || 0), 0), S = savings.reduce((s, g) => s + Math.min(Number(g.saved_amount) || 0, Number(g.target_amount) || 0), 0), pc = T > 0 ? Math.round((S / T) * 100) : 0;
   $("svpct").textContent = T ? pc + "%" : "–"; $("svbar").style.width = pc + "%";
   $("svtxt").textContent = T ? `${fmt(S)} dari ${fmt(T)} · ${savings.length} target` : "Belum ada target tabungan. Buat di menu Target.";
@@ -885,12 +885,12 @@ async function loadHousehold() {
 function applyRole() { // adm = khusus admin; wr = butuh izin ubah. (Pembatasan sesungguhnya ada di RLS Supabase)
   const mark = (el, c) => el && el.classList.add(c);
   const txForm = $("addtx").closest(".formgrid"), insForm = $("addins").closest(".formgrid"); // anggota selalu boleh mencatat transaksi & membuat cicilan
-  document.querySelectorAll("#transactions .formgrid,#installments .formgrid,#business .formgrid,#customers .formgrid,#savings .formgrid,#calendar .formgrid,#dashboard .formgrid").forEach((f) => {
+  document.querySelectorAll("#transactions .formgrid,#installments .formgrid,#business .formgrid,#customers .formgrid,#savings .formgrid,#calendar .formgrid,#dashboard .formgrid,#budget .formgrid").forEach((f) => {
     if (f === txForm || f === insForm) return;
-    const c = f.closest("#calendar,#dashboard") ? "adm" : "wr"; mark(f, c);
+    const c = f.closest("#calendar,#dashboard,#budget") ? "adm" : "wr"; mark(f, c);
     const p = f.previousElementSibling; if (p && /^H[23]$/.test(p.tagName) && /^(tambah|catat|buat|simpan)/i.test(p.textContent.trim())) mark(p, c);
   });
-  mark($("addedu").closest("article"), "wr"); mark($("addwallet"), "adm");
+  mark($("addedu").closest("article"), "wr"); mark($("hppsend"), "wr"); mark($("addwallet"), "adm");
 }
 function startRealtime() {
   if (rtChan) return; rtChan = sb.channel("dw-" + hh.id);
@@ -961,7 +961,9 @@ function customVars(c) { // warna pilihan pengguna -> variabel tema; teks otomat
   for (let i = 0; i < 5 && contrast(a2, c.surface) < 4.5; i++) a2 = mixHex(a2, dark ? "#ffffff" : "#000000", 0.2);
   return { dark, fixed, vars: { "--bg": c.bg, "--surface": c.surface, "--text": text, "--muted": muted, "--accent": c.accent, "--accent2": a2, "--on-accent": lumOf(c.accent) > 0.45 ? "#0f1b2d" : "#ffffff", "--in": dark ? "#5fd39a" : "#14804a", "--out": dark ? "#ff8fa3" : "#c62839", "--warn": dark ? "#f5b84a" : "#8f5a00", "--hi": dark ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.85)" } };
 }
-let theme = (() => { try { return JSON.parse(localStorage.getItem(THEME_KEY)); } catch { return null; } })() || { id: "dhevia", dim: 0 };
+const sysTheme = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "gelap" : "terang");
+let theme = (() => { try { return JSON.parse(localStorage.getItem(THEME_KEY)); } catch { return null; } })() || { id: sysTheme(), dim: 0 };
+if (theme.id === "dhevia") theme.id = "gelap";
 const cssVar = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
 function saveTheme() { try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch {} }
 function applyTheme() {
@@ -986,5 +988,123 @@ document.querySelectorAll("[data-theme-pick]").forEach((b) => (b.onclick = () =>
 }));
 [["cAccent", "accent"], ["cBg", "bg"], ["cSurf", "surface"], ["cText", "text"]].forEach(([id, k]) => $(id).addEventListener("input", (e) => { theme.c[k] = e.target.value; applyTheme(); saveTheme(); }));
 $("dimr").addEventListener("input", (e) => { theme.dim = Number(e.target.value); $("dimv").textContent = theme.dim + "%"; applyTheme(); saveTheme(); });
-$("themereset").onclick = () => { theme = { id: "dhevia", dim: 0 }; applyTheme(); saveTheme(); renderThemeUI(); toast("Tema dikembalikan ke Dhevia."); };
+$("themereset").onclick = () => { theme = { id: sysTheme(), dim: 0 }; applyTheme(); saveTheme(); renderThemeUI(); toast("Tema mengikuti pengaturan perangkat."); };
 applyTheme(); renderThemeUI();
+
+// ====== v9: identitas DHEVIA WEALTH (logo A), anggaran, rekening, ringkasan dashboard ======
+$("themebtn").onclick = () => { theme.id = theme.id === "terang" ? "gelap" : "terang"; applyTheme(); saveTheme(); renderThemeUI(); };
+const hideSplash = () => $("splash").classList.add("hide");
+window.addEventListener("load", () => setTimeout(hideSplash, 700)); setTimeout(hideSplash, 3500);
+const monthRows = () => { const m = $("month").value; return (m === "all" ? tx : tx.filter((x) => (x.transaction_date || "").startsWith(m))); };
+function renderBudget() {
+  const lim = limitOf(), ex = monthRows().filter((x) => x.type === "expense"), tot = ex.reduce((s, x) => s + Number(x.amount), 0), by = {};
+  ex.forEach((x) => { const k = x.account_name || "Umum"; by[k] = (by[k] || 0) + Number(x.amount); });
+  const base = lim > 0 ? lim : tot || 1;
+  $("budlist").innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="bl"><div class="mh"><span>${esc(k)}</span><b>${fmt(v)}</b></div><div class="bar"><i style="width:${Math.min(100, Math.round((v / base) * 100))}%"></i></div></div>`).join("") || '<p class="muted">Belum ada pengeluaran pada periode ini.</p>';
+}
+function renderAccounts() {
+  const by = {}; tx.forEach((x) => { const k = x.payment_method || "Tunai / lainnya"; const o = (by[k] ||= { i: 0, o: 0 }); o[x.type === "income" ? "i" : "o"] += Number(x.amount); });
+  $("accbody").innerHTML = Object.entries(by).sort((a, b) => b[1].i + b[1].o - (a[1].i + a[1].o)).map(([k, v]) => `<tr><td>${typeof badge === "function" && k !== "Tunai / lainnya" ? badge(k) : ""}${esc(k)}</td><td class="r in">${fmt(v.i)}</td><td class="r out">${fmt(v.o)}</td><td class="r ${v.i - v.o < 0 ? "out" : ""}">${fmt(v.i - v.o)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada transaksi.</td></tr>';
+}
+const _board = renderBoard;
+renderBoard = function () {
+  _board();
+  const lim = limitOf(), spent = monthRows().filter((x) => x.type === "expense").reduce((s, x) => s + Number(x.amount), 0), pc = lim > 0 ? Math.min(100, Math.round((spent / lim) * 100)) : 0;
+  $("dbbar").style.width = pc + "%"; $("dbbar").className = pc >= 100 ? "over" : pc >= 80 ? "warnb" : "";
+  $("dbtext").textContent = lim > 0 ? `${fmt(spent)} dari ${fmt(lim)} (${pc}%) · sisa ${fmt(Math.max(0, lim - spent))}` : "Belum ada batas anggaran. Atur di halaman Anggaran.";
+  const act = ins.filter((x) => remainOf(x) > 0), left = act.reduce((s, x) => s + remainOf(x), 0);
+  const nx = act.map((x) => ({ x, d: nextDue(Number(x.due_day) || 1) })).sort((a, b) => a.d - b.d)[0];
+  $("dashins").innerHTML = act.length ? `<b class="bigv">${fmt(left)}</b><small class="muted">${act.length} cicilan aktif${nx ? ` · terdekat ${esc(nx.x.name)}, ${fmtDate(ymd(nx.d))}` : ""}</small>` : '<p class="muted">Belum ada cicilan aktif.</p>';
+  $("dashtx").innerHTML = tx.slice(0, 4).map((x) => `<div class="tx"><span>${esc(x.name)}<small class="muted">${esc(x.payment_method || x.account_name || "Umum")} · ${fmtDate(x.transaction_date)}${esc(who(x))}</small></span><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b></div>`).join("") || '<p class="muted">Belum ada transaksi. Catat transaksi pertama Anda di menu Transaksi.</p>';
+  renderAccounts();
+};
+
+// ====== v9.1: total seluruh cicilan otomatis dan perhitungan bunga ======
+// total dibayar = DP + cicilan x tenor; pokok = nilai total - DP; bunga = total dibayar - nilai total.
+function irrMonthly(P, m, n) { // suku bunga efektif bulanan dari anuitas (bagi dua)
+  if (!(P > 0 && m > 0 && n > 0) || m * n <= P) return 0; let lo = 0, hi = 1;
+  for (let i = 0; i < 60; i++) { const r = (lo + hi) / 2, pv = m * (1 - Math.pow(1 + r, -n)) / r; if (pv > P) lo = r; else hi = r; }
+  return (lo + hi) / 2;
+}
+function interestInfo(total, dn, m, n) {
+  const T = m * n, paid = dn + T, P = Math.max(total - dn, 0), bunga = Math.max(paid - total, 0), r = irrMonthly(P, m, n);
+  return { T, paid, P, bunga, pct: P > 0 ? (bunga / P) * 100 : 0, flat: P > 0 && n > 0 ? (bunga / P / (n / 12)) * 100 : 0, eff: (Math.pow(1 + r, 12) - 1) * 100 };
+}
+function insLine(x) {
+  const m = Number(x.monthly_amount) || 0, n = Number(x.tenor_months) || 0, dn = Number(x.down_payment) || 0, tot = Number(x.total_amount) || 0;
+  if (!(m > 0 && n > 0)) return "";
+  const i = interestInfo(tot, dn, m, n);
+  let s = `<span class="muted">Total seluruh cicilan ${fmt(i.T)}${dn > 0 ? ` + DP ${fmt(dn)} = ${fmt(i.paid)}` : ""}</span><br>`;
+  if (i.bunga > 0 && tot > 0) s += `<span class="warnline">Bunga ± <b>${fmt(i.bunga)}</b> (${i.pct.toFixed(1)}% dari pokok · flat ${i.flat.toFixed(1)}%/thn · efektif ${i.eff.toFixed(1)}%/thn)</span><br>`;
+  return s;
+}
+function updateInsCalc() {
+  const dn = parseNum($("insdown").value) || 0, m = parseNum($("insmonthly").value) || 0, n = Number($("instenor").value) || 0, auto = $("insauto").checked, T = m * n;
+  if (auto && T > 0) $("instotal").value = fmtNum(dn + T);
+  $("instotal").readOnly = auto; $("instotal").placeholder = auto ? "Nilai total (otomatis)" : "Harga / pinjaman pokok (Rp)";
+  const tot = parseNum($("instotal").value) || 0; let h = "";
+  if (T > 0) {
+    h += `<div class="cr"><span>Total seluruh cicilan (${fmtNum(m)} × ${n} bulan)</span><b>${fmt(T)}</b></div><div class="cr"><span>Total dibayar (DP + cicilan)</span><b>${fmt(dn + T)}</b></div>`;
+    if (auto) h += '<p class="muted">Nilai total sudah termasuk bunga. Hilangkan centang dan isi harga/pinjaman pokok untuk melihat besar bunganya.</p>';
+    else if (tot > 0) { const i = interestInfo(tot, dn, m, n); h += i.bunga > 0 ? `<div class="cr warnline"><span>Bunga total</span><b>${fmt(i.bunga)}</b></div><div class="cr"><span>Bunga dari pokok ${fmt(i.P)}</span><b>${i.pct.toFixed(1)}%</b></div><div class="cr"><span>Bunga flat per tahun</span><b>${i.flat.toFixed(1)}%</b></div><div class="cr"><span>Bunga efektif per tahun</span><b>${i.eff.toFixed(1)}%</b></div>` : '<p class="muted">Total cicilan tidak melebihi nilai total, jadi tidak ada bunga.</p>'; }
+  } else h = '<p class="muted">Isi DP (jika ada), cicilan per bulan, dan tenor untuk melihat total seluruh cicilan dan bunga.</p>';
+  $("inscalc").innerHTML = h;
+}
+["insdown", "insmonthly", "instenor", "instotal"].forEach((id) => $(id).addEventListener("input", updateInsCalc));
+$("insauto").addEventListener("change", updateInsCalc);
+$("addins").addEventListener("click", () => setTimeout(updateInsCalc, 1500));
+updateInsCalc();
+
+// ====== v9.2: kalkulator HPP dan harga jual (hanya perhitungan; tidak menyimpan data) ======
+const hpN = (id) => Number($(id).value) || 0, hpM = (id) => parseNum($(id).value) || 0, up100 = (x) => Math.ceil(x / 100) * 100;
+let hpLast = null;
+function hpCalc() {
+  const u = $("hpunit").value, lab = { kg: "kg", liter: "liter", pcs: "pcs" }[u];
+  $("hppr").placeholder = `Harga beli per ${lab} (Rp)`; $("hpqty").placeholder = `Jumlah dibeli (${lab})`;
+  $("hpgram").placeholder = u === "liter" ? "Isi per pcs hasil (ml)" : "Berat per pcs hasil (gram)"; $("hpgram").classList.toggle("hidden", u === "pcs");
+  document.querySelectorAll("#hpchips [data-pct]").forEach((b) => b.classList.toggle("on", Number(b.dataset.pct) === hpN("hpmargin")));
+  const price = hpM("hppr"), qty = hpN("hpqty"), sh = Math.min(hpN("hpshr"), 99) / 100, usable = qty * (1 - sh), gram = hpN("hpgram"), yl = hpN("hpyield");
+  const bahan = price * qty, tambah = hpM("hpextra") + hpM("hplabor") + hpM("hpship");
+  const pcs = yl > 0 ? yl : u === "pcs" ? Math.floor(usable) : gram > 0 ? Math.floor((usable * 1000) / gram) : 0;
+  const pack = hpM("hppack") * pcs, total = bahan + tambah + pack; hpLast = { total, qty, lab, pcs };
+  if (!(price > 0 && qty > 0)) { $("hpres").innerHTML = '<p class="muted">Isi harga beli dan jumlah dibeli. Harga jual, untung, dan saran terhadap harga pasar muncul otomatis.</p>'; return; }
+  const row = (l, v, c = "") => `<div class="cr ${c}"><span>${l}</span><b>${v}</b></div>`, sec = (t) => `<p class="sec">${t}</p>`;
+  let h = sec("Modal");
+  if (sh > 0) h += row(`Harga beli efektif per ${lab} (setelah susut ${fmtNum(sh * 100)}%)`, fmt(price / (1 - sh)));
+  h += row("Total biaya bahan", fmt(bahan)) + (tambah > 0 ? row("Bahan tambahan, tenaga kerja, ongkir, lain-lain", fmt(tambah)) : "") + (pack > 0 ? row(`Kemasan (${fmtNum(pcs)} pcs)`, fmt(pack)) : "") + row("Total modal (satu kali produksi/beli)", fmt(total), "tot");
+  if (u !== "pcs" && usable > 0) h += row(`HPP per ${lab} bersih`, fmt(total / usable));
+  const base = pcs > 0 ? "pcs" : lab, den = pcs > 0 ? pcs : usable;
+  if (!(den > 0)) { $("hpres").innerHTML = h + `<p class="muted">Isi ${u === "pcs" ? "jumlah dibeli" : "berat per pcs hasil atau jumlah hasil jadi"} untuk melihat harga per pcs. HPP per ${lab} di atas sudah bisa dipakai.</p>`; return; }
+  const hpp = total / den;
+  if (pcs > 0) h += row("Jumlah hasil jadi", `${fmtNum(pcs)} pcs`) + row("Harga beli bahan per pcs", fmt(bahan / pcs));
+  h += row(`HPP per ${base}`, fmt(hpp), "tot") + sec("Harga jual dan keuntungan");
+  const sell = hpM("hpsell"), pct = Math.max(hpN("hpmargin"), 0) / 100, basis = $("hpbasis").value;
+  const rec = basis === "margin" ? hpp / (1 - Math.min(pct, 0.95)) : hpp * (1 + pct), stp = (x) => { const s = x < 1000 ? 50 : 100; return Math.ceil(x / s) * s; };
+  const S = sell > 0 ? sell : stp(rec), laba = S - hpp, mk = (laba / hpp) * 100, mg = (laba / S) * 100;
+  h += row(sell > 0 ? `Harga jual Anda per ${base}` : `Harga jual disarankan per ${base} (untung ${fmtNum(pct * 100)}% ${basis === "margin" ? "dari harga jual" : "dari modal"})`, fmt(S), "tot") + row(`Untung per ${base}`, fmt(laba), laba < 0 ? "out" : "in") + row("Untung dari modal (markup)", `${mk.toFixed(1)}%`) + row("Margin dari harga jual", `${mg.toFixed(1)}%`);
+  const isi = hpN("hpbung");
+  if (pcs > 0 && isi > 0) h += row(`HPP per bungkus (isi ${fmtNum(isi)} pcs)`, fmt(hpp * isi)) + row("Harga jual per bungkus", fmt(S * isi), "tot") + row("Untung per bungkus", fmt(laba * isi), laba < 0 ? "out" : "in");
+  if (u !== "pcs" && pcs > 0 && gram > 0) h += row(`Harga jual setara per ${lab}`, fmt((S * 1000) / gram));
+  const lb = S * den - total; h += row("Untung satu kali produksi", fmt(lb), lb < 0 ? "out" : "in") + row("Titik balik modal", `${fmtNum(Math.ceil(total / S))} ${base} terjual`);
+  if (laba < 0) h += '<p class="tip warn"><b>Perhatian:</b> harga jual di bawah HPP, usaha rugi pada harga ini.</p>';
+  const mkt = hpM("hpmarket");
+  if (mkt > 0) { // saran terhadap harga pasar
+    const d = ((S - mkt) / mkt) * 100, mkUp = ((mkt - hpp) / hpp) * 100, mkMg = ((mkt - hpp) / mkt) * 100, near = fmt(stp(mkt * 0.97));
+    h += sec("Saran terhadap harga pasar");
+    h += mkt <= hpp ? `<p class="tip warn"><b>Perhatian:</b> harga pasar ${fmt(mkt)} sama dengan atau di bawah HPP Anda (${fmt(hpp)}). Mengikuti pasar berarti tidak untung. Tekan biaya (susut, bahan tambahan, tenaga kerja) atau jual dengan nilai lebih.</p>`
+      : Math.abs(d) <= 5 ? `<p class="tip ok"><b>Sesuai pasar:</b> harga jual ${fmt(S)} sejajar dengan pasar ${fmt(mkt)} (selisih ${d.toFixed(1)}%), dengan untung ${mk.toFixed(1)}% dari modal. Harga ini kompetitif.</p>`
+      : d < 0 ? `<p class="tip info"><b>Di bawah pasar:</b> harga jual ${fmt(S)} lebih murah ${(-d).toFixed(1)}% dari pasar (${fmt(mkt)}). Masih ada ruang naik: pada harga pasar untung bisa ${mkUp.toFixed(1)}% dari modal (margin ${mkMg.toFixed(1)}%). Pertimbangkan naik ke sekitar ${near} agar tetap terasa lebih murah tetapi untung lebih besar.</p>`
+      : `<p class="tip warn"><b>Di atas pasar:</b> harga jual ${fmt(S)} lebih mahal ${d.toFixed(1)}% dari pasar (${fmt(mkt)}). Pembeli bisa pindah ke penjual lain. Jika mengikuti pasar, untung ${mkUp.toFixed(1)}% dari modal (margin ${mkMg.toFixed(1)}%). Turunkan persen untung, atau beri nilai lebih (kemasan, ukuran, kualitas) untuk membenarkan harga.</p>`;
+  }
+  $("hpres").innerHTML = h;
+}
+$("hpchips").innerHTML = '<small class="muted">Untung cepat:</small>' + [10, 20, 30, 40, 50].map((p) => `<button type="button" class="chip" data-pct="${p}">${p}%</button>`).join("");
+$("hpchips").onclick = (e) => { const b = e.target.closest("[data-pct]"); if (b) { $("hpmargin").value = b.dataset.pct; hpCalc(); } };
+["hppr", "hpqty", "hpshr", "hpgram", "hpyield", "hppack", "hpextra", "hplabor", "hpship", "hpsell", "hpmargin", "hpbung", "hpmarket"].forEach((id) => $(id).addEventListener("input", hpCalc));
+$("hpunit").addEventListener("change", hpCalc); $("hpbasis").addEventListener("change", hpCalc);
+$("hppsend").onclick = () => {
+  if (!hpLast || !(hpLast.total > 0)) return toast("Isi perhitungan HPP dulu.", true);
+  $("bxtype").value = "expense"; $("bxname").value = `Modal ${$("hpname").value.trim() || "produksi"} (${fmtNum(hpLast.qty)} ${hpLast.lab})`; $("bxamount").value = fmtNum(Math.round(hpLast.total));
+  $("bxname").scrollIntoView({ block: "center" }); toast("Terisi di form transaksi usaha. Periksa lalu simpan.");
+};
+hpCalc();
