@@ -338,3 +338,67 @@ label.cl{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 input[type=color]{height:44px;padding:3px;cursor:pointer}
 input[type=range]{width:100%;padding:0;background:none;border:0;accent-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
+
+/* ===== v9: identitas DHEVIA WEALTH (palet resmi, logo A), navigasi, sidebar desktop ===== */
+:root,:root[data-theme="terang"]{color-scheme:light;--bg:#F4F7FC;--surface:#FFFFFF;--surface2:#EAF0F9;--text:#101C35;--muted:#53637B;--line:rgba(16,28,53,.12);--accent:#2563EB;--accent2:#1D4FD8;--on-accent:#fff;--in:#0E7C50;--out:#B83737;--warn:#8F5A00;--hi:rgba(255,255,255,.9);--shadow:0 6px 20px rgba(16,28,53,.08)}
+:root[data-theme="gelap"]{color-scheme:dark;--bg:#101C35;--surface:#18274A;--surface2:#20325D;--text:#F4F7FC;--muted:#A9B6CC;--line:rgba(192,200,213,.18);--accent:#2563EB;--accent2:#6B9BFF;--on-accent:#fff;--in:#3DD598;--out:#FF8A8A;--warn:#F5B84A;--hi:rgba(255,255,255,.08);--shadow:0 10px 30px rgba(0,0,0,.3)}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.lg{width:34px;height:34px;flex:none;--logo-n:var(--text)}.lg.xl{width:64px;height:64px}
+.wm{display:flex;flex-direction:column;line-height:1}.wm b{font-weight:800;font-size:15px;letter-spacing:.16em;color:var(--text)}.wm em{font-style:normal;font-weight:500;font-size:9px;letter-spacing:.42em;color:var(--accent2);margin-top:3px}
+.splash{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--text);display:grid;place-content:center;justify-items:center;gap:6px;transition:opacity .4s,visibility 0s}
+.splash.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+.splash .lg{width:84px;height:84px;margin-bottom:8px}.splash b{font-size:20px;letter-spacing:.2em;font-weight:800}.splash em{font-style:normal;letter-spacing:.5em;font-size:11px;color:var(--accent2)}
+#auth .brand{gap:14px}#auth .brand b{letter-spacing:.12em}.lock .lg.xl,#onboard .lg.xl{margin-bottom:4px}.shead{display:flex;align-items:center;gap:10px}.shead h3{margin:0}
+header{gap:10px}header .who{flex:1;min-width:0}
+.iconbtn{width:40px;height:40px;padding:0;border-radius:50%;background:var(--surface);color:var(--text);border:1px solid var(--line);display:grid;place-items:center;box-shadow:none;flex:none}
+.iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ti-moon{display:none}:root[data-theme="terang"] .ti-sun{display:none}:root[data-theme="terang"] .ti-moon{display:block}
+.avatar{background:var(--accent);color:var(--on-accent);border:0}
+/* kartu saldo: navy (terang) / biru tua (gelap) */
+.hero{background:linear-gradient(135deg,#101C35,#1E3A8A);color:#F4F7FC;border:0;box-shadow:0 12px 28px rgba(16,28,53,.25)}
+:root[data-theme="gelap"] .hero{background:linear-gradient(135deg,#1E40AF,#101C35)}
+.hero small,.hero .muted,.hero .mh small{color:rgba(244,247,252,.84)}.hero .bal,.hero b{color:#fff}.hero .in{color:#4ADE9B}.hero .out{color:#FFA3A3}
+.hero .hsplit{border-color:rgba(255,255,255,.2)}.hero .bar{background:rgba(255,255,255,.22)}.hero .bar i{background:#fff}
+.quick{grid-template-columns:repeat(3,1fr)}
+.duo{display:grid;grid-template-columns:1fr;gap:10px}.duo .block{margin:0;display:flex;flex-direction:column;gap:8px}.duo .block h2{margin:0}
+.bigv{font-size:20px;display:block}.bl{margin:12px 0}.bl .mh span{font-size:14px}.linkbtn{align-self:flex-start;background:none;padding:2px 0;box-shadow:none}
+/* navigasi: navy */
+.bnav{background:#101C35;border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 28px rgba(16,28,53,.35)}
+:root[data-theme="gelap"] .bnav{background:#18274A}:root[data-theme="kustom"] .bnav{background:var(--surface)}
+.bnav button{color:#C0C8D5}:root[data-theme="kustom"] .bnav button{color:var(--muted)}
+.bnav button.active{background:var(--accent);color:var(--on-accent)}
+.sbrand,.dsk{display:none}
+@media(min-width:1024px){
+  body{padding-left:260px;padding-bottom:32px}
+  .bnav{left:0;top:0;bottom:0;transform:none;width:260px;height:auto;border-radius:0;border-width:0 1px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:22px 14px;overflow-y:auto;z-index:40}
+  .bnav button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;font-weight:600;padding:11px 14px;border-radius:12px;width:100%}
+  .bnav button svg{width:20px;height:20px}
+  .bnav .sbrand{display:flex;align-items:center;gap:12px;padding:4px 10px 22px}.sbrand .lg{--logo-n:#F4F7FC;width:38px;height:38px}.sbrand .wm b{color:#F4F7FC}.sbrand .wm em{color:#C0C8D5}
+  .bnav .dsk{display:flex}.bnav .dsk.adm{display:flex}
+  .bnav .qr{display:none}
+  main{max-width:1180px}
+  #dashboard:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  #dashboard>*{margin:0}#dashboard>.row,#dashboard>.alert,#dashboard>.hero,#dashboard>.mini2,#dashboard>.quick,#dashboard>.duo,#dashboard>p{grid-column:1/-1}
+  .mini2{grid-template-columns:repeat(4,1fr)}.quick{grid-template-columns:repeat(6,1fr)}.duo{grid-template-columns:1fr 1fr}
+  .hero{display:grid;grid-template-columns:1.2fr 1fr;column-gap:24px;align-items:center}.hero>small:first-child,.hero .bal{grid-column:1}.hero .hsplit{grid-column:2;grid-row:1/3;border:0;margin:0}.hero .hsave,.hero>small.muted{grid-column:1/-1}
+  .toast{bottom:28px}
+}
+.member .adm,.nomu #sbmembers{display:none!important}
+@media(prefers-reduced-motion:reduce){.splash{transition:none}}
+
+/* ===== v9.1: kalkulasi cicilan ===== */
+.formgrid>.calcbox,.formgrid>.chk{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}.chk input{width:auto;accent-color:var(--accent)}
+.calcbox{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.calcbox p{margin:0;font-size:12px}.cr{display:flex;justify-content:space-between;gap:12px}.cr b{white-space:nowrap}
+.warnline{color:var(--warn)}input[readonly]{opacity:.85}
+
+/* ===== v9.2: kalkulator HPP ===== */
+.hppgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+#hpres{margin:10px 0}.cr.tot{border-top:1px solid var(--line);padding-top:6px;font-size:14px}.cr.in b{color:var(--in)}.cr.out b{color:var(--out)}
+
+/* ===== v9.3: saran harga pasar ===== */
+.sec{margin:8px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tip{margin:0;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;color:var(--text);background:var(--surface);border:1px solid var(--line);border-left-width:4px}
+.tip.ok{border-left-color:var(--in)}.tip.warn{border-left-color:var(--warn)}.tip.info{border-left-color:var(--accent)}
+#hpchips{align-items:center;margin:4px 0}
