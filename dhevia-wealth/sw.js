@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhevia-wealth-shell-v2";
+const CACHE_NAME = "dhevia-wealth-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,7 +7,9 @@ const APP_SHELL = [
   "./supabase-config.js",
   "./manifest.json",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/favicon.svg"
 ];
 
 self.addEventListener("install", (event) => {
