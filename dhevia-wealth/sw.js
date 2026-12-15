@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhevia-wealth-shell-v4";
+const CACHE_NAME = "dhevia-wealth-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
