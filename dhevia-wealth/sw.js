@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhevia-wealth-shell-v5";
+const CACHE_NAME = "dhevia-wealth-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,7 +15,7 @@ const APP_SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => Promise.allSettled(APP_SHELL.map((u) => cache.add(u))))
       .then(() => self.skipWaiting())
   );
 });
