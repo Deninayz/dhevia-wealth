@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const cfg = window.DHEVIA_SUPABASE_URL?.startsWith("https://") && window.DHEVIA_SUPABASE_KEY && !/^(MASUKKAN|GANTI)/i.test(window.DHEVIA_SUPABASE_KEY);
 const baseUrl = String(window.DHEVIA_SUPABASE_URL || "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
-const APP_VERSION = "12.0";
+const APP_VERSION = "13.0";
 const sb = cfg && window.supabase ? window.supabase.createClient(baseUrl, window.DHEVIA_SUPABASE_KEY) : null;
 
 let user = null, tx = [], ins = [], btx = [], ords = [], opay = [], savings = [], ipay = [];
@@ -233,7 +233,7 @@ const nameOf = () => {
   return n ? n.charAt(0).toUpperCase() + n.slice(1) : "";
 };
 const waktu = () => { const h = new Date().getHours(); return h >= 4 && h < 11 ? "pagi" : h >= 11 && h < 15 ? "siang" : h >= 15 && h < 18 ? "sore" : "malam"; };
-function updateGreeting() { if (!user) return; const n = nameOf() || user.email; $("greet").textContent = `Selamat ${waktu()}`; $("dname").textContent = n; $("avatar").textContent = n.charAt(0).toUpperCase(); }
+function updateGreeting() { if (!user) return; const n = nameOf() || user.email; $("greet").textContent = bdayInfo()?.today ? "Selamat ulang tahun" : `Selamat ${waktu()}`; $("dname").textContent = n; applyAvatar(n); renderBday(); }
 const limitOf = () => Number(appCfg().expense_limit) || 0;
 
 function dashExtras(income, expense) {
@@ -380,7 +380,7 @@ $("month").onchange = render;
 
 // ---------- Navigasi (bar bawah) ----------
 function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
-const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme", "budget", "accounts", "plan"];
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme", "budget", "accounts", "plan", "profile"];
 let curView = "dashboard";
 function go(id) {
   if (!$(id)) return;
@@ -389,20 +389,14 @@ function go(id) {
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
   document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub(); if (id === "dashboard") renderFlow();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub(); if (id === "dashboard") renderFlow(); if (id === "profile") renderProfile();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
-$("avatar").onclick = () => { $("semail").textContent = user?.email || ""; setDrawer(true); };
+$("avatar").onclick = () => go("profile");
 $("sclose").onclick = () => setDrawer(false);
 $("sheet").onclick = (e) => e.target === $("sheet") && setDrawer(false);
 document.addEventListener("keydown", (e) => e.key === "Escape" && (setDrawer(false), closeDD()));
-$("editname").onclick = (e) => busy(e.currentTarget, async () => {
-  const v = await ask({ title: "Ubah nama", input: { value: nameOf(), placeholder: "Nama Anda" }, ok: "Simpan" });
-  if (v === null || !v.trim()) return;
-  const r = await sb.auth.updateUser({ data: { full_name: v.trim() } }); if (r.error) throw r.error;
-  user = r.data.user; updateGreeting(); toast("Nama diperbarui.");
-});
 
 // ---------- Riwayat (tabel terpisah) ----------
 const CAT = { tx: "Transaksi", biz: "Usaha", kredit: "Kredit", tabungan: "Tabungan" };
@@ -1273,7 +1267,7 @@ function renderFlow() {
 $("flowseg").addEventListener("click", (e) => { const b = e.target.closest("[data-fp]"); if (b) { flowP = b.dataset.fp; flowSel = -1; renderFlow(); } });
 $("flowsvg").addEventListener("click", (e) => { const g = e.target.closest("[data-i]"); if (g) { flowSel = Number(g.dataset.i); renderFlow(); } });
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("lk")) { e.preventDefault(); go(e.target.dataset.go); } });
-function renderDashExtra() {
+var renderDashExtra = function renderDashExtra0() {
   $("dashsv").innerHTML = savings.slice(0, 4).map((g) => { const t = Number(g.target_amount) || 0, s = Math.min(Number(g.saved_amount) || 0, t), p = t ? Math.round((s / t) * 100) : 0; return `<button class="svrow" data-go="savings"><div class="mh"><span>${esc(g.name)}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${fmt(s)} dari ${fmt(t)}</small></button>`; }).join("") || '<p class="muted">Belum ada target tabungan.</p>';
   const ym = (o) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + o); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }, sum = (k, t) => tx.filter((x) => x.type === t && (x.transaction_date || "").startsWith(k)).reduce((a, x) => a + Number(x.amount), 0);
   const row = (l, a, b, upGood) => { const ch = b > 0 ? ((a - b) / b) * 100 : a > 0 ? 100 : 0, up = a >= b; return `<div class="cr"><span>${l}</span><b>${fmt(a)} <small class="${up === upGood ? "in" : "out"}">${up ? "▲" : "▼"} ${Math.abs(ch).toFixed(0)}%</small></b></div>`; };
@@ -1283,3 +1277,63 @@ function renderDashExtra() {
 renderBoard(); renderDashExtra();
 
 let flowRz; window.addEventListener("resize", () => { clearTimeout(flowRz); flowRz = setTimeout(() => { if (curView === "dashboard") renderFlow(); }, 200); });
+
+// ====== v13: halaman Profil, foto, tanggal lahir, ucapan ulang tahun ======
+const meta = () => user?.user_metadata || {}, photoKey = () => "dw_photo_" + (user?.id || ""), firstName = () => (nameOf() || "").split(" ")[0] || "";
+function applyAvatar(n) {
+  let url = null; try { url = localStorage.getItem(photoKey()); } catch {}
+  const ini = ((n || nameOf() || user?.email || "?").trim().charAt(0) || "?").toUpperCase();
+  ["avatar", "pavimg"].forEach((id) => { const el = $(id); if (!el) return; el.style.backgroundImage = url ? `url("${url}")` : ""; el.classList.toggle("hasimg", !!url); el.textContent = url ? "" : ini; });
+  $("pphotodel").classList.toggle("hidden", !url);
+}
+function bdayInfo() {
+  const b = meta().birth_date; if (!/^\d{4}-\d{2}-\d{2}$/.test(b || "")) return null;
+  const [y, m, d] = b.split("-").map(Number), n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  let nx = new Date(n.getFullYear(), m - 1, d); if (nx < t) nx = new Date(n.getFullYear() + 1, m - 1, d);
+  const days = Math.round((nx - t) / 864e5), age = n.getFullYear() - y - (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d) ? 1 : 0);
+  return { days, age, today: days === 0, y, m, d };
+}
+function renderBday() {
+  if (!user) return; const b = bdayInfo(), key = "dw_bday_" + user.id + "_" + new Date().getFullYear(); let off = false; try { off = !!localStorage.getItem(key); } catch {}
+  const show = !!(b && b.today && !off); $("bdaybanner").classList.toggle("hidden", !show);
+  if (show) { $("bdaytitle").textContent = `Selamat ulang tahun, ${firstName()}!`; $("bdaymsg").textContent = `Usia ke-${b.age}. Semoga sehat, bahagia, dan keuangan Anda terus bertumbuh.`; }
+}
+$("bdayno").onclick = () => { try { localStorage.setItem("dw_bday_" + user.id + "_" + new Date().getFullYear(), "1"); } catch {} renderBday(); };
+function renderProfile() {
+  if (!user) return; const n = nameOf() || user.email, role = legacy ? "Pengguna" : isAdmin ? "Admin" : canEdit ? "Anggota (boleh mengubah)" : "Anggota (bisa mencatat)";
+  $("pname").textContent = n; $("pr_name").value = nameOf() || ""; $("pr_birth").value = meta().birth_date || ""; $("pr_phone").value = meta().phone || ""; $("pr_email").value = user.email || "";
+  $("semail").textContent = `${user.email} · ${role}${hh?.name ? " · " + hh.name : ""}`; $("pver").textContent = APP_VERSION;
+  const b = bdayInfo(); $("pbdayinfo").textContent = b ? `Usia ${b.age} tahun · ulang tahun berikutnya ${b.today ? "hari ini" : b.days + " hari lagi"}.` : "Isi tanggal lahir agar Anda mendapat ucapan di hari ulang tahun.";
+  $("pbdaycard").classList.toggle("hidden", !(b && b.today)); if (b && b.today) { $("pbtitle").textContent = `Selamat ulang tahun, ${firstName()}!`; $("pbday").textContent = `Hari ini usia Anda ke-${b.age}. Semoga selalu sehat dan sejahtera.`; }
+  applyAvatar(n); const h = hasPin(); $("pinbtn").textContent = h ? "Ubah PIN" : "Buat PIN"; $("pindel").classList.toggle("hidden", !h);
+}
+$("psave").onclick = (e) => busy(e.currentTarget, async () => {
+  const name = $("pr_name").value.trim().slice(0, 60), birth = $("pr_birth").value, phone = $("pr_phone").value.replace(/\D/g, "");
+  if (!name) return toast("Nama tidak boleh kosong.", true);
+  if (birth) { const d = new Date(birth + "T00:00:00"); if (isNaN(d) || d > new Date() || d.getFullYear() < 1900) return toast("Tanggal lahir tidak valid.", true); }
+  if (phone && (phone.length < 8 || phone.length > 15)) return toast("Nomor WhatsApp tidak valid (8 sampai 15 angka).", true);
+  const r = await sb.auth.updateUser({ data: { full_name: name, birth_date: birth || null, phone: phone || null } }); if (r.error) throw r.error;
+  user = r.data.user; if (!legacy) sb.rpc("set_my_name", { p_name: name }); updateGreeting(); renderProfile(); toast("Profil disimpan.");
+});
+async function resizePhoto(file) { const bmp = await createImageBitmap(file), s = 256, cv = document.createElement("canvas"); cv.width = cv.height = s; const r = Math.max(s / bmp.width, s / bmp.height), w = bmp.width * r, h = bmp.height * r; cv.getContext("2d").drawImage(bmp, (s - w) / 2, (s - h) / 2, w, h); return cv.toDataURL("image/jpeg", 0.82); }
+$("pphoto").onclick = () => $("pfile").click();
+$("pfile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (!f.type.startsWith("image/")) return toast("Pilih file gambar (JPG atau PNG).", true);
+  try { const url = await resizePhoto(f); localStorage.setItem(photoKey(), url); applyAvatar(); toast("Foto profil diganti (disimpan di perangkat ini)."); } catch { toast("Foto tidak dapat diproses. Coba gambar JPG atau PNG.", true); }
+};
+$("pphotodel").onclick = async () => { if (!(await ask({ title: "Hapus foto profil?", text: "Foto di perangkat ini akan dihapus.", ok: "Hapus", danger: true }))) return; try { localStorage.removeItem(photoKey()); } catch {} applyAvatar(); toast("Foto dihapus."); };
+$("pwtoggle").onclick = () => $("pwbox").classList.toggle("hidden");
+$("pwsave").onclick = (e) => busy(e.currentTarget, async () => {
+  const a = $("pwnew").value, b = $("pwconf").value; if (a.length < 6) return toast("Password minimal 6 karakter.", true); if (a !== b) return toast("Konfirmasi password tidak sama.", true);
+  const r = await sb.auth.updateUser({ password: a }); if (r.error) throw r.error; $("pwnew").value = $("pwconf").value = ""; $("pwbox").classList.add("hidden"); toast("Password diperbarui.");
+});
+$("pexport").onclick = () => {
+  if (!tx.length) return toast("Belum ada transaksi untuk diekspor.", true); const q = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const lines = ["Tanggal,Keterangan,Jenis,Jumlah,Rekening/Bank,Dompet/Kategori", ...tx.map((x) => [x.transaction_date, q(x.name), x.type === "income" ? "Pemasukan" : "Pengeluaran", x.amount, q(x.payment_method), q(x.account_name)].join(","))];
+  download(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `transaksi-${today()}.csv`); toast("CSV diunduh.");
+};
+// pintasan ikon aplikasi (tekan lama ikon di layar utama): ./?go=transactions
+(() => { const g = new URLSearchParams(location.search).get("go"); if (g && ORDER.includes(g)) window.__goOnce = g; })();
+const _rde = renderDashExtra; renderDashExtra = function () { _rde(); if (window.__goOnce) { const g = window.__goOnce; window.__goOnce = null; go(g); } };
+applyAvatar();

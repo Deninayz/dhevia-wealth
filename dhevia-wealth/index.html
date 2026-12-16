@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="DHEVIA">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png"><link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png"><link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -15,10 +16,10 @@
 <title>DHEVIA WEALTH</title>
 <link rel="manifest" href="manifest.json">
 <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__dwPrompt=e;window.dispatchEvent(new Event("dw-prompt"))})</script>
-<link rel="stylesheet" href="style.css?v=12.0">
+<link rel="stylesheet" href="style.css?v=13.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="supabase-config.js"></script>
-<script defer src="app.js?v=12.0"></script>
+<script defer src="app.js?v=13.0"></script>
 <script>try{var t=JSON.parse(localStorage.getItem("dw_theme")||"null"),r=document.documentElement,i=t&&t.id==="dhevia"?"gelap":t&&t.id;if(!i)i=matchMedia("(prefers-color-scheme: dark)").matches?"gelap":"terang";r.dataset.theme=i;if(i==="kustom"&&t.vars){for(var k in t.vars)r.style.setProperty(k,t.vars[k]);r.style.colorScheme=t.dark?"dark":"light"}else r.style.colorScheme=i==="terang"?"light":"dark"}catch(e){}</script>
 </head>
 <body>
@@ -26,11 +27,11 @@
 <div id="splash" class="splash" aria-label="Memuat"><svg class="lg xl" aria-hidden="true"><use href="#dw"/></svg><b>DHEVIA</b><em>WEALTH</em></div>
 <header id="hdr" class="hidden">
   <svg class="lg" aria-hidden="true"><use href="#dw"/></svg>
-  <div class="who"><small id="greet">Selamat datang</small><div class="nm"><b id="dname"></b><button id="editname" class="pen" aria-label="Ubah nama"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div><small id="clock"></small><span id="rolechip" class="rochip hidden">Anggota · bisa mencatat</span></div>
+  <div class="who"><small id="greet">Selamat datang</small><div class="nm"><b id="dname"></b></div><small id="clock"></small><span id="rolechip" class="rochip hidden">Anggota · bisa mencatat</span></div>
   <button id="themebtn" class="iconbtn" aria-label="Ganti tema terang atau gelap"><svg class="ti-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ti-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
   <button id="avatar" class="avatar glass" aria-label="Akun dan pengaturan">D</button>
 </header>
-<div id="sheet" class="modal sheet hidden"><div class="mbox"><div class="shead"><svg class="lg" aria-hidden="true"><use href="#dw"/></svg><h3>Akun</h3></div><p id="semail" class="muted"></p><button id="pinbtn" class="secondary">Buat PIN</button><button id="pindel" class="secondary hidden">Hapus PIN</button><button id="memberbtn" class="secondary adm" data-go="members">Kelola anggota</button><button class="secondary" data-go="theme">Tema tampilan</button><button id="install" class="secondary">Pasang aplikasi</button><button id="logout" class="danger">Keluar</button><button id="sclose" class="secondary">Tutup</button></div></div>
+<div id="sheet" class="modal sheet hidden"><div class="mbox"><button id="sclose">Tutup</button></div></div>
 <div id="lock" class="lock hidden"><svg class="lg xl" aria-hidden="true"><use href="#dw"/></svg><h2 id="lktitle"></h2><p id="lksub" class="muted"></p><div id="lkdots" class="lkdots"></div><div id="lkpad" class="lkpad"></div><button id="lkforgot" class="linkbtn">Lupa PIN? Masuk dengan password</button><button id="lkskip" class="linkbtn hidden">Nanti saja</button></div>
 <div id="onboard" class="lock hidden"><svg class="lg xl" aria-hidden="true"><use href="#dw"/></svg><h2>Selamat datang</h2><p class="muted">Gabung ke akun keluarga yang sudah ada, atau buat akun keluarga baru dan jadilah admin.</p><input id="joincode" placeholder="Kode bergabung" autocapitalize="characters" autocomplete="off" maxlength="12"><button id="joinbtn">Gabung dengan kode</button><button id="mkhh" class="secondary">Buat akun keluarga baru (saya admin)</button><button id="obout" class="linkbtn">Keluar</button></div>
 <div id="pwamodal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pwatitle"><div class="mbox"><h3 id="pwatitle">Pasang aplikasi</h3><p id="pwaintro" class="muted"></p><ol id="pwasteps" class="steps"></ol><div id="pwachecks" class="checks"></div><div class="mact"><button id="pwacheck" class="secondary">Periksa kesiapan</button><button id="pwaclose">Tutup</button></div></div></div>
@@ -42,7 +43,7 @@
   <button data-go="report" id="rpbtn"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Laporan</span></button>
   <button data-go="installments"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zM2 10h20M6 15h4"/></svg><span>Kredit</span></button>
   <button data-go="business"><svg viewBox="0 0 24 24"><path d="M3 8h18v12H3zM8 8V5h8v3M3 13h18"/></svg><span>Usaha</span></button>
-<button class="dsk" data-go="budget"><svg viewBox="0 0 24 24"><path d="M12 3v9h9a9 9 0 11-9-9z"/></svg><span>Anggaran</span></button><button class="dsk" data-go="savings"><svg viewBox="0 0 24 24"><path d="M12 12m-9 0a9 9 0 1018 0a9 9 0 10-18 0M12 12m-4 0a4 4 0 108 0a4 4 0 10-8 0"/></svg><span>Target tabungan</span></button><button class="dsk" data-go="accounts"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg><span>Rekening & bank</span></button><button class="dsk" data-go="history"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Riwayat</span></button><button class="dsk" data-go="calendar"><svg viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg><span>Kalender</span></button><button class="dsk" data-go="currency"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Konversi kurs</span></button><button data-go="members" id="sbmembers" class="dsk adm"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8M21 21v-2a4 4 0 00-3-3.9"/></svg><span>Anggota</span></button><button class="dsk" data-go="theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.7 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 004-4c0-5-4-9.5-9-9.5z"/></svg><span>Tema tampilan</span></button>
+<button class="dsk" data-go="budget"><svg viewBox="0 0 24 24"><path d="M12 3v9h9a9 9 0 11-9-9z"/></svg><span>Anggaran</span></button><button class="dsk" data-go="savings"><svg viewBox="0 0 24 24"><path d="M12 12m-9 0a9 9 0 1018 0a9 9 0 10-18 0M12 12m-4 0a4 4 0 108 0a4 4 0 10-8 0"/></svg><span>Target tabungan</span></button><button class="dsk" data-go="accounts"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg><span>Rekening & bank</span></button><button class="dsk" data-go="history"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Riwayat</span></button><button class="dsk" data-go="calendar"><svg viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg><span>Kalender</span></button><button class="dsk" data-go="currency"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Konversi kurs</span></button><button data-go="members" id="sbmembers" class="dsk adm"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8M21 21v-2a4 4 0 00-3-3.9"/></svg><span>Anggota</span></button><button class="dsk" data-go="profile"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8"/></svg><span>Profil</span></button><button class="dsk" data-go="theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.7 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 004-4c0-5-4-9.5-9-9.5z"/></svg><span>Tema tampilan</span></button>
 </nav>
 
 <main>
@@ -60,6 +61,7 @@
 
 <section id="app" class="hidden">
 <div id="dashboard" class="view">
+  <div id="bdaybanner" class="bday hidden"><svg class="bic" viewBox="0 0 24 24"><path d="M4 21h16M5 21v-6a2 2 0 012-2h10a2 2 0 012 2v6M8 13V9M12 13V8M16 13V9M8 6.5c0-1 1-1.5 1-2.5M12 5.5c0-1 1-1.5 1-2.5M16 6.5c0-1 1-1.5 1-2.5"/></svg><div class="ibt"><b id="bdaytitle"></b><small id="bdaymsg"></small></div><button id="bdayno" class="iconbtn" aria-label="Tutup ucapan">✕</button></div>
   <div id="instbanner" class="instbanner hidden"><svg class="lg" aria-hidden="true"><use href="#dw"/></svg><div class="ibt"><b>Pasang DHEVIA WEALTH</b><small>Buka lebih cepat dari layar utama, tanpa bilah browser.</small></div><button id="instgo" class="small">Pasang</button><button id="instno" class="iconbtn" aria-label="Tutup ajakan memasang">✕</button></div>
   <div class="row"><b class="muted">Ringkasan</b><select id="month" aria-label="Periode"></select></div>
   <div id="alert" class="alert hidden" role="alert"></div>
@@ -94,7 +96,7 @@
     <div class="mpick"><span id="txbadge"></span><select id="txmethod" aria-label="Bank atau dompet digital"></select></div>
     <button id="addtx">Simpan transaksi</button>
   </div>
-  <h2>Transaksi terbaru</h2><button class="linkbtn" data-go="history">Buka Riwayat</button>
+  <h2>Transaksi terbaru</h2><button class="linkcard" data-go="history"><span class="pri"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="prt"><b>Riwayat transaksi</b><small>Lihat semua transaksi, filter per kategori</small></span><i class="chev">›</i></button>
   <div id="txlist"></div>
 </div>
 
@@ -247,6 +249,30 @@
   <div class="twrap glass"><table class="tbl fit"><thead><tr><th>Rekening</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead><tbody id="accbody"></tbody></table></div>
 </div>
 <div id="plan" class="view hidden"><button class="back" data-go="installments">‹ Rencana &amp; tagihan</button><h1 id="plantitle"></h1><p id="plansum" class="muted"></p><article class="block" id="planformbox"><h2>Tambah</h2><div class="formgrid" id="planform"></div><button id="planadd">Simpan</button></article><div id="planlist"></div></div>
+<div id="profile" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Profil</h1>
+  <article class="block pcard"><div class="pavwrap"><span id="pavimg" class="pavbig" role="img" aria-label="Foto profil"></span><div class="pavbtn"><button id="pphoto" class="small secondary" type="button">Ganti foto</button><button id="pphotodel" class="small secondary hidden" type="button">Hapus foto</button></div><input id="pfile" type="file" accept="image/*" hidden></div>
+    <div class="pinfo"><b id="pname"></b><small id="semail" class="muted"></small></div></article>
+  <div id="pbdaycard" class="bday hidden"><svg class="bic" viewBox="0 0 24 24"><path d="M4 21h16M5 21v-6a2 2 0 012-2h10a2 2 0 012 2v6M8 13V9M12 13V8M16 13V9M8 6.5c0-1 1-1.5 1-2.5M12 5.5c0-1 1-1.5 1-2.5M16 6.5c0-1 1-1.5 1-2.5"/></svg><div class="ibt"><b id="pbtitle"></b><small id="pbday"></small></div></div>
+  <h3 class="hubh">Informasi pribadi</h3>
+  <article class="block"><div class="formgrid"><input id="pr_name" placeholder="Nama lengkap" maxlength="60" autocomplete="name"><input id="pr_birth" type="date" placeholder="Tanggal lahir" autocomplete="bday"><input id="pr_phone" type="tel" inputmode="tel" placeholder="Nomor WhatsApp (opsional)" autocomplete="tel"><input id="pr_email" placeholder="Email (tidak dapat diubah)" readonly></div><p id="pbdayinfo" class="muted"></p><button id="psave">Simpan profil</button></article>
+  <h3 class="hubh">Keamanan</h3>
+  <article class="block plist">
+    <button class="prow" id="pwtoggle" type="button"><span class="pri"><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4"/></svg></span><span class="prt"><b>Ubah password</b><small>Ganti kata sandi akun Anda</small></span><i class="chev">›</i></button>
+    <div id="pwbox" class="pwbox hidden"><div class="formgrid"><input id="pwnew" type="password" placeholder="Password baru (min. 6 karakter)" autocomplete="new-password"><input id="pwconf" type="password" placeholder="Ulangi password baru" autocomplete="new-password"></div><button id="pwsave">Simpan password</button></div>
+    <div class="prow2"><span class="prt"><b>Kunci PIN 6 angka</b><small>Buka aplikasi lebih cepat di perangkat ini</small></span><button id="pinbtn" class="secondary small">Buat PIN</button><button id="pindel" class="secondary small hidden">Hapus PIN</button></div>
+  </article>
+  <h3 class="hubh">Pengaturan</h3>
+  <article class="block plist">
+    <button class="prow" data-go="theme"><span class="pri"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.7 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 004-4c0-5-4-9.5-9-9.5z"/></svg></span><span class="prt"><b>Tema tampilan</b><small>Terang, gelap, atau desain sendiri</small></span><i class="chev">›</i></button>
+    <button class="prow" id="memberbtn" data-go="members" class="adm"><span class="pri"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8M21 21v-2a4 4 0 00-3-3.9"/></svg></span><span class="prt"><b>Kelola anggota</b><small>Undang dan atur anggota keluarga</small></span><i class="chev">›</i></button>
+    <button class="prow" data-go="budget"><span class="pri"><svg viewBox="0 0 24 24"><path d="M12 3v9h9a9 9 0 11-9-9z"/></svg></span><span class="prt"><b>Anggaran bulanan</b><small>Atur batas pengeluaran</small></span><i class="chev">›</i></button>
+    <button class="prow" id="pexport" type="button"><span class="pri"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="prt"><b>Ekspor transaksi pribadi</b><small>Unduh semua transaksi (CSV)</small></span><i class="chev">›</i></button>
+    <div class="prow2"><span class="prt"><b>Pasang aplikasi</b><small>Pasang seperti aplikasi, tanpa bilah browser</small></span><button id="install" class="secondary small">Pasang</button></div>
+  </article>
+  <h3 class="hubh">Tentang</h3>
+  <article class="block"><div class="cr"><span>DHEVIA WEALTH</span><b>Versi <span id="pver"></span></b></div><small class="muted">Manage your money. Shape your future.</small></article>
+  <button id="logout" class="danger plogout">Keluar dari akun</button>
+</div>
 </section>
 </main>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mtitle">
