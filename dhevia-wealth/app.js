@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const cfg = window.DHEVIA_SUPABASE_URL?.startsWith("https://") && window.DHEVIA_SUPABASE_KEY && !/^(MASUKKAN|GANTI)/i.test(window.DHEVIA_SUPABASE_KEY);
 const baseUrl = String(window.DHEVIA_SUPABASE_URL || "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
-const APP_VERSION = "11.1";
+const APP_VERSION = "12.0";
 const sb = cfg && window.supabase ? window.supabase.createClient(baseUrl, window.DHEVIA_SUPABASE_KEY) : null;
 
 let user = null, tx = [], ins = [], btx = [], ords = [], opay = [], savings = [], ipay = [];
@@ -389,7 +389,7 @@ function go(id) {
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
   document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub(); if (id === "dashboard") renderFlow();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -557,19 +557,53 @@ $("convert").onclick = (e) => busy(e.target, async () => {
 
 // ---------- Aplikasi yang bisa dipasang (PWA) ----------
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
-const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-let deferred = null;
-if (standalone) $("install").classList.add("hidden");
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; });
-window.addEventListener("appinstalled", () => { $("install").classList.add("hidden"); toast("Aplikasi terpasang."); });
-$("install").onclick = async () => {
-  setDrawer(false);
-  if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; return; }
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  await ask({ title: "Pasang aplikasi", cancel: false, ok: "Mengerti",
-    text: ios ? "Buka lewat Safari, ketuk tombol Bagikan, lalu pilih 'Tambahkan ke Layar Utama'."
-              : "Buka menu browser (titik tiga) lalu pilih 'Instal aplikasi' atau 'Tambahkan ke layar utama'. Aplikasi harus dibuka lewat alamat https." });
-};
+// Manajer pemasangan PWA: prompt otomatis bila tersedia, petunjuk manual per perangkat, dan pemeriksa kesiapan
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches || navigator.standalone === true;
+const UA = navigator.userAgent, isIOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), isAndroid = /android/i.test(UA);
+let deferred = window.__dwPrompt || null;
+const instDismissed = () => Date.now() - Number(localStorage.getItem("dw_inst_no") || 0) < 7 * 864e5;
+function updateInstallUI() {
+  const inst = isStandalone();
+  $("install").classList.toggle("hidden", inst);
+  $("instbanner").classList.toggle("hidden", inst || !(deferred || isIOS) || instDismissed());
+  $("instgo").textContent = deferred ? "Pasang" : "Cara pasang";
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; updateInstallUI(); });
+window.addEventListener("dw-prompt", () => { deferred = window.__dwPrompt; updateInstallUI(); });
+window.addEventListener("appinstalled", () => { deferred = null; updateInstallUI(); closePwa(); toast("DHEVIA WEALTH terpasang di perangkat Anda."); });
+matchMedia("(display-mode: standalone)").addEventListener?.("change", updateInstallUI);
+function pwaSteps() {
+  if (isIOS) return ["Buka aplikasi lewat Safari (bukan Chrome).", "Ketuk tombol Bagikan (kotak dengan panah ke atas).", "Gulir lalu pilih “Tambahkan ke Layar Utama”.", "Ketuk “Tambah”. Ikon DHEVIA WEALTH muncul di layar utama."];
+  if (isAndroid) return ["Buka aplikasi lewat Chrome dengan alamat https.", "Ketuk menu ⋮ di kanan atas.", "Pilih “Instal aplikasi” (atau “Tambahkan ke layar utama”).", "Ketuk “Instal”. Ikon DHEVIA WEALTH muncul di layar utama."];
+  return ["Di Chrome atau Edge, cari ikon pasang di ujung kanan bilah alamat.", "Atau buka menu ⋮, lalu “Cast, simpan, dan bagikan”, lalu “Instal halaman sebagai aplikasi”.", "Klik “Instal”."];
+}
+function openPwa() {
+  $("pwaintro").textContent = isStandalone() ? "Aplikasi sudah dibuka sebagai aplikasi terpasang." : deferred ? "Perangkat Anda siap memasang aplikasi. Tekan tombol Pasang di bawah, atau ikuti langkah manual ini:" : "Tombol pasang otomatis belum tersedia di browser ini. Ikuti langkah manual berikut:";
+  $("pwasteps").innerHTML = pwaSteps().map((s) => `<li>${esc(s)}</li>`).join(""); $("pwachecks").innerHTML = ""; $("pwamodal").classList.remove("hidden");
+}
+const closePwa = () => $("pwamodal").classList.add("hidden");
+async function installApp() {
+  if (isStandalone()) return toast("Aplikasi sudah terpasang.");
+  if (deferred) { deferred.prompt(); const c = await deferred.userChoice; deferred = null; updateInstallUI(); if (c.outcome !== "accepted") toast("Pemasangan dibatalkan. Anda bisa memasangnya kapan saja dari menu Akun."); return; }
+  openPwa();
+}
+async function pwaCheck() {
+  const rows = [], add = (ok, t) => rows.push(`<div class="ck ${ok === true ? "ok" : ok === false ? "no" : "na"}"><i>${ok === true ? "✓" : ok === false ? "✕" : "–"}</i><span>${esc(t)}</span></div>`);
+  $("pwachecks").innerHTML = '<div class="ck na"><i>…</i><span>Memeriksa…</span></div>';
+  add(window.isSecureContext, "Dibuka lewat https (wajib untuk pemasangan)");
+  let man = null; try { const r = await fetch(document.querySelector('link[rel="manifest"]').href, { cache: "no-store" }); man = r.ok ? await r.json() : null; } catch {}
+  add(!!man, "File manifest.json terbaca"); if (man) { add(!!(man.name && man.start_url && man.display === "standalone"), "Manifest memuat nama, start_url, dan display standalone");
+    for (const s of ["192x192", "512x512"]) { const ic = (man.icons || []).find((x) => x.sizes === s); let ok = false; if (ic) { try { ok = (await fetch(new URL(ic.src, document.baseURI), { cache: "no-store" })).ok; } catch {} } add(ok, `Ikon ${s} tersedia di server`); } }
+  let reg = null; try { reg = await navigator.serviceWorker?.getRegistration(); } catch {}
+  add(!!(reg && (reg.active || reg.waiting)), "Service worker terpasang dan aktif" + (reg ? "" : " (muat ulang halaman lalu periksa lagi)"));
+  add(deferred ? true : null, deferred ? "Chrome menawarkan pemasangan otomatis" : "Prompt pemasangan otomatis belum diberikan Chrome (bisa muncul setelah beberapa detik; pemasangan manual tetap bisa)");
+  add(isStandalone() ? true : null, isStandalone() ? "Sedang dibuka sebagai aplikasi terpasang" : "Sedang dibuka di tab browser");
+  $("pwachecks").innerHTML = rows.join("");
+}
+$("install").onclick = () => { setDrawer(false); installApp(); }; $("instgo").onclick = installApp;
+$("instno").onclick = () => { localStorage.setItem("dw_inst_no", Date.now()); updateInstallUI(); };
+$("pwacheck").onclick = pwaCheck; $("pwaclose").onclick = closePwa; $("pwamodal").onclick = (e) => e.target === $("pwamodal") && closePwa();
+updateInstallUI();
 [["txmethod", "txbadge"], ["bxmethod", "bxbadge"], ["ocmethod", "ocbadge"], ["msel", "mbadge"]].forEach(([s, b]) => methodSelect($(s), $(b)));
 document.querySelectorAll(".money, #minput").forEach(moneyInput);
 $("bxdate").value = today();
@@ -750,7 +784,7 @@ var renderBoard = function renderBoard0() {
   const T = savings.reduce((s, g) => s + (Number(g.target_amount) || 0), 0), S = savings.reduce((s, g) => s + Math.min(Number(g.saved_amount) || 0, Number(g.target_amount) || 0), 0), pc = T > 0 ? Math.round((S / T) * 100) : 0;
   $("svpct").textContent = T ? pc + "%" : "–"; $("svbar").style.width = pc + "%";
   $("svtxt").textContent = T ? `${fmt(S)} dari ${fmt(T)} · ${savings.length} target` : "Belum ada target tabungan. Buat di menu Target.";
-  [["day", 7], ["week", 6], ["month", 6], ["year", 4]].forEach(([p, n]) => miniChart(p, n));
+  try { renderFlow(); } catch {} // dipanggil ulang setelah semua modul termuat
 }
 const shortLbl = (k, p) => p === "day" ? k.slice(8) : p === "week" ? k.slice(8) + "/" + k.slice(5, 7) : p === "month" ? new Date(k + "-01T00:00:00").toLocaleDateString("id-ID", { month: "short" }) : k;
 function miniChart(p, n) {
@@ -846,12 +880,22 @@ $("rpdf").onclick = (e) => busy(e.currentTarget, async () => {
   d.line(14, y - 4, 196, y - 4); d.setFont(undefined, "bold"); ["Total", fmt(ti), fmt(to), fmt(ti - to)].forEach((t, i) => d.text(t, cols[i][0], y + 2, { align: cols[i][2] }));
   d.save(repFile("pdf")); toast("PDF diunduh.");
 });
-$("rwa").onclick = () => {
-  if (!lastRep) return toast("Belum ada data laporan.", true);
-  const L = lastRep, c = L.rows[0], per = { day: "hari ini", week: "minggu ini", month: "bulan ini", year: "tahun ini" }[L.p];
-  const t = [`*${repName()}*`, `Periode: ${per}`, `Pemasukan: ${fmt(c.i)}`, `Pengeluaran: ${fmt(c.o)}`, `Selisih: ${fmt(c.i - c.o)}`, "", "*Periode sebelumnya*", ...L.rows.slice(1, 6).map((r) => `• ${plabel(r.k, L.p)}: +${fmt(r.i)} / -${fmt(r.o)}`), "", "_DHEVIA WEALTH_"].join("\n");
-  window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
-};
+function buildWaText() {
+  const L = lastRep, c = L.rows[0], per = { day: "Hari ini", week: "Minggu ini", month: "Bulan ini", year: "Tahun ini" }[L.p], biz = L.w === "business";
+  const src = biz ? [] : tx.filter((x) => x.transaction_date && pkey(x.transaction_date, L.p) === c.k), by = {};
+  src.filter((x) => x.type === "expense").forEach((x) => { const k = x.account_name || "Umum"; by[k] = (by[k] || 0) + Number(x.amount); });
+  const cat = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5), totOut = c.o || 1;
+  const all = tx.reduce((s, x) => s + (x.type === "income" ? 1 : -1) * Number(x.amount), 0), lim = limitOf(), mspent = tx.filter((x) => x.type === "expense" && (x.transaction_date || "").startsWith(today().slice(0, 7))).reduce((s, x) => s + Number(x.amount), 0);
+  const T = savings.reduce((s, g) => s + (Number(g.target_amount) || 0), 0), S = savings.reduce((s, g) => s + Math.min(Number(g.saved_amount) || 0, Number(g.target_amount) || 0), 0), debt = ins.reduce((s, x) => s + Math.max(0, remainOf(x)), 0);
+  const ln = [`*DHEVIA WEALTH*`, `*LAPORAN KEUANGAN*${biz ? " (DOMPET USAHA)" : ""}`, "", `Periode: ${per} (${plabel(c.k, L.p)})`, "", `Total Pemasukan: ${fmt(c.i)}`, `Total Pengeluaran: ${fmt(c.o)}`, `Selisih Periode: ${fmt(c.i - c.o)}`];
+  if (!biz) ln.push(`Saldo Akhir: ${fmt(all)}`, lim > 0 ? `Total Anggaran Bulanan: ${fmt(lim)} (terpakai ${Math.round((mspent / lim) * 100)}%, sisa ${fmt(Math.max(0, lim - mspent))})` : "Total Anggaran Bulanan: belum diatur", T > 0 ? `Total Tabungan: ${fmt(S)} dari target ${fmt(T)} (${Math.round((S / T) * 100)}%)` : "Total Tabungan: belum ada target", `Total Cicilan (sisa): ${fmt(debt)}`);
+  ln.push("", "*RINGKASAN*", `Jumlah transaksi: ${c.n}`);
+  if (cat.length) { ln.push("Pengeluaran terbesar:"); cat.forEach(([k, v], i) => ln.push(`${i + 1}. ${k}: ${fmt(v)} (${Math.round((v / totOut) * 100)}%)`)); }
+  const prev = L.rows.slice(1, 4); if (prev.length) { ln.push("", "Periode sebelumnya:"); prev.forEach((r) => ln.push(`• ${plabel(r.k, L.p)}: +${fmt(r.i)} / −${fmt(r.o)}`)); }
+  ln.push("", "_Laporan dibuat otomatis oleh DHEVIA WEALTH._"); return ln.join("\n");
+}
+$("rwa").onclick = () => { if (!lastRep) return toast("Belum ada data laporan.", true); window.open("https://wa.me/?text=" + encodeURIComponent(buildWaText()), "_blank", "noopener"); };
+if (navigator.share) { $("rshare").classList.remove("hidden"); $("rshare").onclick = () => { if (!lastRep) return toast("Belum ada data laporan.", true); navigator.share({ title: "Laporan DHEVIA WEALTH", text: buildWaText() }).catch(() => {}); }; }
 renderBoard();
 
 // ====== v7: multi-pengguna (admin & anggota), sinkronisasi real-time ======
@@ -1019,7 +1063,7 @@ renderBoard = function () {
   const nx = act.map((x) => ({ x, d: nextDue(Number(x.due_day) || 1) })).sort((a, b) => a.d - b.d)[0];
   $("dashins").innerHTML = act.length ? `<b class="bigv">${fmt(left)}</b><small class="muted">${act.length} cicilan aktif${nx ? ` · terdekat ${esc(nx.x.name)}, ${fmtDate(ymd(nx.d))}` : ""}</small>` : '<p class="muted">Belum ada cicilan aktif.</p>';
   $("dashtx").innerHTML = tx.slice(0, 4).map((x) => `<div class="tx"><span>${esc(x.name)}<small class="muted">${esc(x.payment_method || x.account_name || "Umum")} · ${fmtDate(x.transaction_date)}${esc(who(x))}</small></span><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b></div>`).join("") || '<p class="muted">Belum ada transaksi. Catat transaksi pertama Anda di menu Transaksi.</p>';
-  renderAccounts(); renderHub(); if (curView === "plan") renderPlan();
+  renderAccounts(); renderHub(); renderDashExtra(); if (curView === "plan") renderPlan();
 };
 
 // ====== v9.1: total seluruh cicilan otomatis dan perhitungan bunga ======
@@ -1211,3 +1255,31 @@ renderHub();
 (() => { const p = document.createElement("p"); p.className = "muted verinfo"; let host = ""; try { host = new URL(baseUrl).host; } catch {}
   p.textContent = `Versi ${APP_VERSION} · Supabase: ${sb ? "terhubung ke " + host : window.supabase ? "kunci belum diisi" : "pustaka Supabase gagal dimuat (periksa internet)"}`;
   $("authmsg").insertAdjacentElement("afterend", p); })();
+
+// ====== v12: dashboard interaktif (arus kas dapat disentuh, perkembangan tabungan, perbandingan bulanan) ======
+let flowP = "day", flowSel = -1;
+function flowData(p) {
+  const keys = plist(p).slice(0, { day: 14, week: 8, month: 12, year: 5 }[p]).reverse(), src = tx.map((x) => ({ d: x.transaction_date, t: x.type, a: Number(x.amount) }));
+  return keys.map((k) => { const r = src.filter((x) => x.d && pkey(x.d, p) === k), s = (t) => r.filter((x) => x.t === t).reduce((a, x) => a + x.a, 0); return { k, i: s("income"), o: s("expense"), n: r.length }; });
+}
+function renderFlow() {
+  const rows = flowData(flowP), mx = Math.max(1, ...rows.flatMap((r) => [r.i, r.o])), W = Math.max(300, Math.round($("flowsvg").clientWidth || 320)), H = 150, pad = 18, bw = W / rows.length; if (flowSel < 0 || flowSel >= rows.length) flowSel = rows.length - 1;
+  const bars = rows.map((r, i) => { const x = i * bw, h1 = (r.i / mx) * (H - pad - 14), h2 = (r.o / mx) * (H - pad - 14), w = Math.max(3, bw * 0.3);
+    return `<g data-i="${i}" class="fb${i === flowSel ? " on" : ""}"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/><rect x="${x + bw * 0.18}" y="${H - pad - h1}" width="${w}" height="${Math.max(h1, r.i ? 2 : 0)}" rx="2" style="fill:var(--in)"/><rect x="${x + bw * 0.18 + w + 2}" y="${H - pad - h2}" width="${w}" height="${Math.max(h2, r.o ? 2 : 0)}" rx="2" style="fill:var(--out)"/><text x="${x + bw / 2}" y="${H - 4}" text-anchor="middle" font-size="9" style="fill:var(--muted)">${shortLbl(r.k, flowP)}</text></g>`; }).join("");
+  $("flowsvg").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik arus kas ${flowP}">${bars}</svg>`;
+  const r = rows[flowSel]; $("flowdet").innerHTML = `<div class="fd"><b>${plabel(r.k, flowP)}</b><span class="in">Masuk ${fmt(r.i)}</span><span class="out">Keluar ${fmt(r.o)}</span><span class="${r.i - r.o < 0 ? "out" : "in"}">Selisih ${fmt(r.i - r.o)}</span><small class="muted">${r.n} transaksi</small></div>`;
+  document.querySelectorAll("#flowseg [data-fp]").forEach((b) => b.classList.toggle("on", b.dataset.fp === flowP));
+}
+$("flowseg").addEventListener("click", (e) => { const b = e.target.closest("[data-fp]"); if (b) { flowP = b.dataset.fp; flowSel = -1; renderFlow(); } });
+$("flowsvg").addEventListener("click", (e) => { const g = e.target.closest("[data-i]"); if (g) { flowSel = Number(g.dataset.i); renderFlow(); } });
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("lk")) { e.preventDefault(); go(e.target.dataset.go); } });
+function renderDashExtra() {
+  $("dashsv").innerHTML = savings.slice(0, 4).map((g) => { const t = Number(g.target_amount) || 0, s = Math.min(Number(g.saved_amount) || 0, t), p = t ? Math.round((s / t) * 100) : 0; return `<button class="svrow" data-go="savings"><div class="mh"><span>${esc(g.name)}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${fmt(s)} dari ${fmt(t)}</small></button>`; }).join("") || '<p class="muted">Belum ada target tabungan.</p>';
+  const ym = (o) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + o); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }, sum = (k, t) => tx.filter((x) => x.type === t && (x.transaction_date || "").startsWith(k)).reduce((a, x) => a + Number(x.amount), 0);
+  const row = (l, a, b, upGood) => { const ch = b > 0 ? ((a - b) / b) * 100 : a > 0 ? 100 : 0, up = a >= b; return `<div class="cr"><span>${l}</span><b>${fmt(a)} <small class="${up === upGood ? "in" : "out"}">${up ? "▲" : "▼"} ${Math.abs(ch).toFixed(0)}%</small></b></div>`; };
+  const i1 = sum(ym(0), "income"), i0 = sum(ym(-1), "income"), o1 = sum(ym(0), "expense"), o0 = sum(ym(-1), "expense");
+  $("dashcmp").innerHTML = row("Pemasukan", i1, i0, true) + row("Pengeluaran", o1, o0, false) + row("Selisih", i1 - o1, i0 - o0, true) + `<small class="muted">Bulan lalu: masuk ${fmt(i0)}, keluar ${fmt(o0)}</small>`;
+}
+renderBoard(); renderDashExtra();
+
+let flowRz; window.addEventListener("resize", () => { clearTimeout(flowRz); flowRz = setTimeout(() => { if (curView === "dashboard") renderFlow(); }, 200); });

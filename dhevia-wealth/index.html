@@ -14,10 +14,11 @@
 <meta name="theme-color" content="#101C35">
 <title>DHEVIA WEALTH</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=11.1">
+<script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__dwPrompt=e;window.dispatchEvent(new Event("dw-prompt"))})</script>
+<link rel="stylesheet" href="style.css?v=12.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="supabase-config.js"></script>
-<script defer src="app.js?v=11.1"></script>
+<script defer src="app.js?v=12.0"></script>
 <script>try{var t=JSON.parse(localStorage.getItem("dw_theme")||"null"),r=document.documentElement,i=t&&t.id==="dhevia"?"gelap":t&&t.id;if(!i)i=matchMedia("(prefers-color-scheme: dark)").matches?"gelap":"terang";r.dataset.theme=i;if(i==="kustom"&&t.vars){for(var k in t.vars)r.style.setProperty(k,t.vars[k]);r.style.colorScheme=t.dark?"dark":"light"}else r.style.colorScheme=i==="terang"?"light":"dark"}catch(e){}</script>
 </head>
 <body>
@@ -32,6 +33,7 @@
 <div id="sheet" class="modal sheet hidden"><div class="mbox"><div class="shead"><svg class="lg" aria-hidden="true"><use href="#dw"/></svg><h3>Akun</h3></div><p id="semail" class="muted"></p><button id="pinbtn" class="secondary">Buat PIN</button><button id="pindel" class="secondary hidden">Hapus PIN</button><button id="memberbtn" class="secondary adm" data-go="members">Kelola anggota</button><button class="secondary" data-go="theme">Tema tampilan</button><button id="install" class="secondary">Pasang aplikasi</button><button id="logout" class="danger">Keluar</button><button id="sclose" class="secondary">Tutup</button></div></div>
 <div id="lock" class="lock hidden"><svg class="lg xl" aria-hidden="true"><use href="#dw"/></svg><h2 id="lktitle"></h2><p id="lksub" class="muted"></p><div id="lkdots" class="lkdots"></div><div id="lkpad" class="lkpad"></div><button id="lkforgot" class="linkbtn">Lupa PIN? Masuk dengan password</button><button id="lkskip" class="linkbtn hidden">Nanti saja</button></div>
 <div id="onboard" class="lock hidden"><svg class="lg xl" aria-hidden="true"><use href="#dw"/></svg><h2>Selamat datang</h2><p class="muted">Gabung ke akun keluarga yang sudah ada, atau buat akun keluarga baru dan jadilah admin.</p><input id="joincode" placeholder="Kode bergabung" autocapitalize="characters" autocomplete="off" maxlength="12"><button id="joinbtn">Gabung dengan kode</button><button id="mkhh" class="secondary">Buat akun keluarga baru (saya admin)</button><button id="obout" class="linkbtn">Keluar</button></div>
+<div id="pwamodal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pwatitle"><div class="mbox"><h3 id="pwatitle">Pasang aplikasi</h3><p id="pwaintro" class="muted"></p><ol id="pwasteps" class="steps"></ol><div id="pwachecks" class="checks"></div><div class="mact"><button id="pwacheck" class="secondary">Periksa kesiapan</button><button id="pwaclose">Tutup</button></div></div></div>
 <div id="dim" class="dim"></div>
 <nav id="bnav" class="bnav hidden" aria-label="Menu utama">
   <div class="sbrand"><svg class="lg" aria-hidden="true"><use href="#dw"/></svg><span class="wm"><b>DHEVIA</b><em>WEALTH</em></span></div>
@@ -58,16 +60,18 @@
 
 <section id="app" class="hidden">
 <div id="dashboard" class="view">
+  <div id="instbanner" class="instbanner hidden"><svg class="lg" aria-hidden="true"><use href="#dw"/></svg><div class="ibt"><b>Pasang DHEVIA WEALTH</b><small>Buka lebih cepat dari layar utama, tanpa bilah browser.</small></div><button id="instgo" class="small">Pasang</button><button id="instno" class="iconbtn" aria-label="Tutup ajakan memasang">✕</button></div>
   <div class="row"><b class="muted">Ringkasan</b><select id="month" aria-label="Periode"></select></div>
   <div id="alert" class="alert hidden" role="alert"></div>
   <div id="dashrem" class="alert hidden" role="alert"></div>
   <article class="hero">
     <small>Saldo bersih</small><h1 id="net" class="bal">Rp0</h1>
-    <div class="hsplit"><div><small>▲ Pemasukan</small><b id="income" class="in">Rp0</b></div><div><small>▼ Pengeluaran</small><b id="expense" class="out">Rp0</b></div></div>
-    <div class="hsave"><div class="mh"><small>Progres tabungan</small><b id="svpct">–</b></div><div class="bar"><i id="svbar"></i></div><small id="svtxt" class="muted"></small></div>
-    <small class="muted">Sisa cicilan <b id="debt">Rp0</b></small>
+    <div class="hsplit"><div class="lk" data-go="report" role="button" tabindex="0"><small>▲ Pemasukan</small><b id="income" class="in">Rp0</b></div><div class="lk" data-go="report" role="button" tabindex="0"><small>▼ Pengeluaran</small><b id="expense" class="out">Rp0</b></div></div>
+    <div class="hsave lk" data-go="savings" role="button" tabindex="0"><div class="mh"><small>Progres tabungan</small><b id="svpct">–</b></div><div class="bar"><i id="svbar"></i></div><small id="svtxt" class="muted"></small></div>
+    <small class="muted lk" data-go="installments" role="button" tabindex="0">Sisa cicilan <b id="debt">Rp0</b></small>
   </article>
-  <div class="mini2"><article class="block mc"><div class="mh"><small>Saldo harian</small><b id="mv-day"></b></div><div id="mc-day"></div></article><article class="block mc"><div class="mh"><small>Saldo mingguan</small><b id="mv-week"></b></div><div id="mc-week"></div></article><article class="block mc"><div class="mh"><small>Saldo bulanan</small><b id="mv-month"></b></div><div id="mc-month"></div></article><article class="block mc"><div class="mh"><small>Saldo tahunan</small><b id="mv-year"></b></div><div id="mc-year"></div></article></div>
+  <article class="block flowc"><div class="mh"><h2>Arus kas</h2><div class="seg sm" id="flowseg"><button data-fp="day" class="on">Harian</button><button data-fp="week">Mingguan</button><button data-fp="month">Bulanan</button><button data-fp="year">Tahunan</button></div></div><div id="flowsvg"></div><div id="flowdet" aria-live="polite"></div><div class="legend"><span><i style="background:var(--in)"></i>Pemasukan</span><span><i style="background:var(--out)"></i>Pengeluaran</span><span class="muted">Sentuh batang untuk melihat detail</span></div></article>
+  <div class="duo2"><article class="block"><div class="mh"><h2>Perkembangan tabungan</h2><button class="linkbtn" data-go="savings">Lihat</button></div><div id="dashsv"></div></article><article class="block"><h2>Dibanding bulan lalu</h2><div id="dashcmp"></div></article></div>
   <div class="quick"><button data-go="savings"><svg viewBox="0 0 24 24"><path d="M12 12m-9 0a9 9 0 1018 0a9 9 0 10-18 0M12 12m-4 0a4 4 0 108 0a4 4 0 10-8 0"/></svg>Target</button><button data-go="budget"><svg viewBox="0 0 24 24"><path d="M12 3v9h9a9 9 0 11-9-9z"/></svg>Anggaran</button><button data-go="accounts"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>Rekening</button><button data-go="history"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Riwayat</button><button data-go="calendar"><svg viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg>Kalender</button><button data-go="currency"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Kurs</button></div>
   <div class="duo"><article class="block"><h2>Ringkasan anggaran</h2><div class="bar"><i id="dbbar"></i></div><small id="dbtext" class="muted"></small><button class="linkbtn" data-go="budget">Kelola anggaran</button></article>
   <article class="block"><h2>Ringkasan cicilan</h2><div id="dashins"></div><button class="linkbtn" data-go="installments">Lihat cicilan</button></article></div>
@@ -202,7 +206,7 @@
 <div id="report" class="view hidden"><h1>Laporan</h1>
   <div id="rseg" class="seg"><button data-rp="day" class="on">Harian</button><button data-rp="week">Mingguan</button><button data-rp="month">Bulanan</button><button data-rp="year">Tahunan</button></div>
   <div class="row"><b id="rtitle" class="muted"></b><select id="rwallet" aria-label="Sumber data"><option value="main">Dompet pribadi</option><option value="business">Dompet usaha</option></select></div>
-  <div class="expo"><button id="rpdf" class="secondary small">Unduh PDF</button><button id="rcsv" class="secondary small">Unduh CSV</button><button id="rwa" class="small wa">Kirim WhatsApp</button></div>
+  <div class="expo"><button id="rpdf" class="secondary small">Unduh PDF</button><button id="rcsv" class="secondary small">Unduh CSV</button><button id="rwa" class="small wa">Bagikan laporan WhatsApp</button><button id="rshare" class="secondary small hidden">Bagikan lewat aplikasi lain</button></div>
   <div class="cards"><article><small>Pemasukan</small><h2 id="rin">Rp0</h2></article><article><small>Pengeluaran</small><h2 id="rout">Rp0</h2></article><article><small>Selisih</small><h2 id="rnet">Rp0</h2></article><article><small>Jumlah transaksi</small><h2 id="rcount">0</h2></article></div>
   <div class="twrap"><table class="tbl fit"><thead><tr><th>Periode</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Selisih</th></tr></thead><tbody id="rbody"></tbody></table></div>
 </div>
