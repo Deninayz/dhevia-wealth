@@ -1,47 +1,24 @@
-const CACHE_NAME = "dhevia-wealth-shell-v9";
-const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./style.css",
-  "./app.js",
-  "./supabase-config.js",
-  "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/favicon.svg"
-];
+const CACHE_NAME = "dhevia-wealth-shell-v10";
+const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./favicon.svg"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(APP_SHELL.map((u) => cache.add(u))))
-      .then(() => self.skipWaiting())
-  );
+  // satu file yang hilang tidak boleh menggagalkan pemasangan service worker
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.allSettled(APP_SHELL.map((u) => cache.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  const url = new URL(request.url);
-
-  // Supabase/auth/API requests must always go to the network.
+  const request = event.request, url = new URL(request.url);
+  // Supabase/auth/API dan permintaan non-GET selalu langsung ke jaringan
   if (url.origin !== self.location.origin || request.method !== "GET") return;
-
   event.respondWith(
     fetch(request).then((response) => {
-      if (response && response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-      }
+      // hanya respons sukses (200) yang disimpan; 404 tidak pernah masuk cache
+      if (response && response.ok && response.type === "basic") { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); }
       return response;
-    }).catch(() => caches.match(request).then((cached) => cached || caches.match("./index.html")))
+    }).catch(() => caches.match(request).then((cached) => cached || (request.mode === "navigate" ? caches.match("./index.html") : Response.error())))
   );
 });

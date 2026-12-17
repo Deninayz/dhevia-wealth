@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Cek PWA — DHEVIA WEALTH</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:16px;background:#F4F7FC;color:#101C35}h1{font-size:20px;margin:0 0 4px}p{margin:4px 0 12px;color:#53637B}
+.r{display:flex;gap:10px;padding:8px 10px;margin:6px 0;border-radius:12px;background:#fff;border:1px solid #dfe6f1;word-break:break-all}.r i{font-style:normal;font-weight:800;width:18px;flex:none}.ok i{color:#0E7C50}.no i{color:#B83737}.na i{color:#8F5A00}
+.r small{display:block;color:#53637B}button{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:12px;background:#2563EB;color:#fff;margin:6px 6px 6px 0}h2{font-size:15px;margin:18px 0 6px}#sum{font-weight:700;padding:12px;border-radius:12px;background:#fff;border:2px solid #2563EB}</style></head>
+<body><h1>Cek kesiapan PWA</h1><p>Halaman ini menguji alamat nyata di server produksi (status HTTP, jenis file, ukuran). Buka di Chrome Android lewat alamat https aplikasi Anda.</p>
+<div id="sum">Memeriksa…</div><div id="out"></div><button id="copy">Salin hasil</button><button id="wa">Kirim hasil lewat WhatsApp</button><p><a href="./">Kembali ke aplikasi</a></p>
+<script>
+const out=document.getElementById("out"),log=[];let fails=0;
+function row(ok,t,d){if(ok===false)fails++;log.push((ok===true?"[OK] ":ok===false?"[GAGAL] ":"[INFO] ")+t+(d?" — "+d:""));out.insertAdjacentHTML("beforeend",`<div class="r ${ok===true?"ok":ok===false?"no":"na"}"><i>${ok===true?"✓":ok===false?"✕":"i"}</i><div>${t}${d?`<small>${d}</small>`:""}</div></div>`)}
+function head(t){log.push("\n== "+t);out.insertAdjacentHTML("beforeend",`<h2>${t}</h2>`)}
+async function probe(p){try{const r=await fetch(p,{cache:"no-store"});const ct=(r.headers.get("content-type")||"").split(";")[0];const b=r.ok?(await r.arrayBuffer()).byteLength:0;return{p,s:r.status,ct,b}}catch(e){return{p,s:0,ct:"",b:0}}}
+const size=p=>new Promise(res=>{const i=new Image();i.onload=()=>res(i.naturalWidth+"x"+i.naturalHeight);i.onerror=()=>res(null);i.src=p+(p.includes("?")?"&":"?")+"t="+Date.now()});
+(async()=>{
+ head("Dasar");row(window.isSecureContext,"Dibuka lewat https",location.origin);
+ head("Manifest");let man=null;const m=await probe("/manifest.json");row(m.s===200,"/manifest.json",`status ${m.s} · ${m.ct||"-"} · ${m.b} byte`);
+ try{man=await (await fetch("/manifest.json",{cache:"no-store"})).json()}catch{}
+ if(man){row(!!man.name,"name",man.name);row(!!man.short_name,"short_name",man.short_name);row(!!man.start_url,"start_url",man.start_url);row(man.display==="standalone","display",man.display);row(!!man.theme_color&&!!man.background_color,"theme_color / background_color",man.theme_color+" / "+man.background_color);
+  head("Ikon yang tercantum di manifest");let has192=false,has512=false;
+  for(const ic of man.icons||[]){const u=new URL(ic.src,location.origin+"/manifest.json").pathname;const r=await probe(u);const z=r.s===200?await size(u):null;const okType=/image\/png/.test(r.ct);const okSize=z===ic.sizes;
+   row(r.s===200&&okType&&okSize,`${u} (${ic.purpose||"any"}, ${ic.sizes})`,`status ${r.s} · ${r.ct||"-"} · ${r.b} byte · ukuran gambar ${z||"tidak terbaca"}`);
+   if(r.s===200&&okSize&&(ic.purpose||"any")==="any"){if(ic.sizes==="192x192")has192=true;if(ic.sizes==="512x512")has512=true}}
+  row(has192&&has512,"Ikon 192x192 dan 512x512 (any) dapat dimuat",has192&&has512?"":"Chrome tidak akan menawarkan Instal aplikasi")}
+ head("Daftar URL yang diminta");
+ for(const p of ["/manifest.json","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-192.png","/icons/icon-maskable-512.png","/icon-192.png","/icon-512.png","/icon-maskable-192.png","/icon-maskable-512.png","/sw.js","/index.html","/style.css","/app.js"]){const r=await probe(p);const optional=p.startsWith("/icons/");row(r.s===200?true:(optional?null:false),p,`status ${r.s} · ${r.ct||"-"} · ${r.b} byte`+(r.s!==200&&optional?" (tidak wajib bila manifest memakai ikon di akar)":""))}
+ const cfg=await probe("/supabase-config.js");row(cfg.s===200?true:false,"/supabase-config.js ada di server",`status ${cfg.s} (isi tidak ditampilkan)`);
+ head("Lokasi sebenarnya bila /icons/ 404");
+ const miss=await probe("/icons/icon-192.png");if(miss.s===200)row(true,"/icons/icon-192.png ditemukan");else{let found=null;for(const pre of ["/Icons/","/icons/icons/","/public/icons/","/DHEVIA_WEALTH_FINAL/icons/","/DHEVIA_WEALTH_FINAL/","/dhevia-wealth/icons/","/assets/icons/","/"]){const r=await probe(pre+"icon-192.png");if(r.s===200){found=pre;break}}
+  row(found?null:false,found?"icon-192.png ternyata ada di "+found+"icon-192.png":"icon-192.png tidak ditemukan di lokasi umum manapun",found?"Pindahkan file ke folder yang benar atau pakai lokasi ini di manifest":"Folder icons kemungkinan tidak ikut dideploy (lihat CLOUDFLARE/README.md)")}
+ head("Service worker");
+ try{const reg=await navigator.serviceWorker.getRegistration();row(!!(reg&&reg.active),"Service worker aktif",reg?`scope ${reg.scope} · ${reg.active?reg.active.state:"belum aktif"}`:"belum terdaftar; buka aplikasi (index.html) sekali, lalu muat ulang halaman ini");
+  row(!!navigator.serviceWorker.controller,"Halaman dikendalikan service worker",navigator.serviceWorker.controller?"ya":"belum; muat ulang sekali");const ks=await caches.keys();row(null,"Cache tersimpan",ks.join(", ")||"kosong")}catch(e){row(false,"Service worker tidak tersedia",String(e))}
+ head("Status");row(matchMedia("(display-mode: standalone)").matches?true:null,"Dibuka sebagai aplikasi terpasang",matchMedia("(display-mode: standalone)").matches?"ya":"tidak (tab browser)");
+ const s=document.getElementById("sum");s.textContent=fails===0?"LULUS: semua pemeriksaan wajib berhasil. Di Chrome Android buka menu ⋮ lalu pilih “Instal aplikasi”.":`GAGAL: ${fails} pemeriksaan wajib belum lolos (tanda ✕ merah). Perbaiki yang bertanda ✕ lalu muat ulang halaman ini.`;s.style.borderColor=fails===0?"#0E7C50":"#B83737";log.unshift(s.textContent);
+})();
+const txt=()=>"Hasil Cek PWA DHEVIA WEALTH ("+location.origin+")\n"+log.join("\n");
+document.getElementById("copy").onclick=async()=>{try{await navigator.clipboard.writeText(txt());alert("Hasil disalin.")}catch{prompt("Salin teks ini:",txt())}};
+document.getElementById("wa").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent(txt()),"_blank","noopener");
+</script></body></html>

@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const cfg = window.DHEVIA_SUPABASE_URL?.startsWith("https://") && window.DHEVIA_SUPABASE_KEY && !/^(MASUKKAN|GANTI)/i.test(window.DHEVIA_SUPABASE_KEY);
 const baseUrl = String(window.DHEVIA_SUPABASE_URL || "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
-const APP_VERSION = "13.0";
+const APP_VERSION = "13.1";
 const sb = cfg && window.supabase ? window.supabase.createClient(baseUrl, window.DHEVIA_SUPABASE_KEY) : null;
 
 let user = null, tx = [], ins = [], btx = [], ords = [], opay = [], savings = [], ipay = [];
@@ -30,7 +30,7 @@ const METHODS = {
   linkaja: ["LinkAja", "#E82529", "#fff", "wallet", "LinkAja"], sakuku: ["Sakuku (BCA)", "#0060AF", "#fff", "wallet", "Sakuku"],
   paypal: ["PayPal", "#003087", "#fff", "wallet", "PayPal"],
   cash: ["Tunai", "#2E8B57", "#fff", "other", "Tunai"], qris: ["QRIS", "#E3342F", "#fff", "other", "QRIS"],
-  card: ["Kartu debit/kredit", "#4B5563", "#fff", "other", "Kartu"], other: ["Lainnya", "#64748B", "#fff", "other", "Lain"],
+  card: ["Kartu debit / bank", "#4B5563", "#fff", "other", "Kartu"], other: ["Lainnya", "#64748B", "#fff", "other", "Lain"],
 };
 const GROUPS = [["Bank", "bank"], ["Dompet digital", "wallet"], ["Lainnya", "other"]];
 function badge(key, lg) {
@@ -193,19 +193,19 @@ function render() {
     let due = "";
     if (remain > 0) {
       const d = nextDue(Number(x.due_day) || 1), days = Math.round((d - new Date(new Date().toDateString())) / 864e5);
-      due = `Jatuh tempo berikutnya: ${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} (${days === 0 ? "hari ini" : days + " hari lagi"})`;
+      due = `Tanggal jatuh tempo berikutnya: ${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} (${days === 0 ? "hari ini" : days + " hari lagi"})`;
     }
     return `
     <div class="item">
       <span class="info"><b>${esc(x.name)}</b> <span class="muted">${esc(x.provider || "")}</span><br>
-        ${fmt(x.monthly_amount)} / bulan${x.tenor_months ? " · " + x.tenor_months + " bulan" : ""}<br>${insLine(x)}
+        ${fmt(x.monthly_amount)} / bulan${x.tenor_months ? " · jangka waktu " + x.tenor_months + " bulan" : ""}<br>${insLine(x)}
         <span class="bar"><i style="width:${pct}%"></i></span>
-        Sisa: <b>${fmt(remain)}</b> · lunas ${pct}%<br><span class="muted">${remain > 0 ? due : "Lunas"}</span></span>
+        Sisa pinjaman: <b>${fmt(remain)}</b> · lunas ${pct}%<br><span class="muted">${remain > 0 ? due : "Lunas"}</span></span>
       <span class="side">
-        ${remain > 0 ? `<button data-pay="${x.id}">Catat pembayaran</button>` : ""}
-        <button class="danger small" data-delins="${x.id}" aria-label="Hapus cicilan">Hapus</button></span>
+        ${remain > 0 ? `<button data-pay="${x.id}">Bayar angsuran</button>` : ""}
+        <button class="danger small" data-delins="${x.id}" aria-label="Hapus pinjaman">Hapus</button></span>
     </div>`;
-  }).join("") || '<p class="muted">Belum ada cicilan.</p>';
+  }).join("") || '<p class="muted">Belum ada data pinjaman.</p>';
   renderSavings(); renderBoard();
 }
 
@@ -248,7 +248,7 @@ function dashExtras(income, expense) {
   else if (ci > 0 && ce / ci >= 0.8) { if (level !== "red") level = "warn"; msgs.push(`Pengeluaran bulan ini sudah ${Math.round((ce / ci) * 100)}% dari pemasukan. Saldo bersih tinggal ${fmt(ci - ce)}.`); }
   const dd0 = today(), nx = new Date(); nx.setDate(nx.getDate() + 1); const dd1 = `${nx.getFullYear()}-${pad(nx.getMonth() + 1)}-${pad(nx.getDate())}`;
   myRems().filter((r) => r.date === dd0 || r.date === dd1).forEach((r) => { msgs.push(`Pengingat ${r.date === dd0 ? "hari ini" : "besok"}: ${r.title}.`); if (!level) level = "warn"; });
-  ins.filter((x) => remainOf(x) > 0).forEach((x) => { const dl = Math.round((nextDue(Number(x.due_day) || 1) - new Date(new Date().toDateString())) / 864e5); if (dl <= 3) { msgs.push(`Cicilan ${x.name} jatuh tempo ${dl === 0 ? "hari ini" : dl + " hari lagi"}.`); if (!level) level = "warn"; } });
+  ins.filter((x) => remainOf(x) > 0).forEach((x) => { const dl = Math.round((nextDue(Number(x.due_day) || 1) - new Date(new Date().toDateString())) / 864e5); if (dl <= 3) { msgs.push(`Angsuran ${x.name} jatuh tempo ${dl === 0 ? "hari ini" : dl + " hari lagi"}.`); if (!level) level = "warn"; } });
   const al = $("alert");
   al.className = "alert " + level + (msgs.length ? "" : " hidden");
   al.innerHTML = msgs.map((m) => `<div>${esc(m)}</div>`).join("");
@@ -312,13 +312,13 @@ $("addins").onclick = (e) => busy(e.target, async () => {
     monthly_amount: parseNum($("insmonthly").value), tenor_months: Number($("instenor").value) || null,
     start_date: $("insstart").value || null, due_day: Number($("insdue").value || 1),
   };
-  if (!row.name || !(row.total_amount > 0) || !(row.monthly_amount > 0)) return toast("Nama, total, dan cicilan bulanan harus diisi.", true);
-  if (row.down_payment > row.total_amount) return toast("DP tidak boleh melebihi nilai total.", true);
+  if (!row.name || !(row.total_amount > 0) || !(row.monthly_amount > 0)) return toast("Nama, total pinjaman, dan angsuran bulanan harus diisi.", true);
+  if (row.down_payment > row.total_amount) return toast("DP tidak boleh melebihi total pinjaman.", true);
   if (!(row.due_day >= 1 && row.due_day <= 31)) return toast("Tanggal jatuh tempo harus 1–31.", true);
   const r = await sb.from("installments").insert(row);
   if (r.error) throw r.error;
   ["insname", "insprovider", "instotal", "insdown", "insmonthly", "instenor", "insstart", "insdue"].forEach((id) => ($(id).value = ""));
-  toast("Cicilan disimpan.");
+  toast("Pinjaman disimpan.");
   await fetchData();
 });
 
@@ -357,21 +357,21 @@ document.addEventListener("click", (e) => {
       const r = await sb.from("transactions").delete().eq("id", b.dataset.deltx);
       if (r.error) throw r.error;
     } else if (b.dataset.delins) {
-      if (!(await ask({ title: "Hapus cicilan?", text: "Cicilan beserta riwayat pembayarannya akan dihapus permanen.", ok: "Hapus", danger: true }))) return;
+      if (!(await ask({ title: "Hapus pinjaman?", text: "Pinjaman beserta riwayat pembayarannya akan dihapus permanen.", ok: "Hapus", danger: true }))) return;
       const r = await sb.from("installments").delete().eq("id", b.dataset.delins);
       if (r.error) throw r.error;
     } else {
       const x = ins.find((i) => i.id === b.dataset.pay); if (!x) return;
-      const v = await ask({ title: "Catat pembayaran", text: `${x.name} · sisa ${fmt(remainOf(x))}`, input: { value: fmtNum(x.monthly_amount), money: true, placeholder: "Jumlah (Rp)" }, method: true, ok: "Simpan" });
+      const v = await ask({ title: "Pembayaran angsuran", text: `${x.name} · sisa pinjaman ${fmt(remainOf(x))}`, input: { value: fmtNum(x.monthly_amount), money: true, placeholder: "Jumlah (Rp)" }, method: true, ok: "Simpan" });
       if (v === null) return;
       const meth = lastMethod;
       const amt = parseNum(v);
       if (!(amt > 0)) return toast("Jumlah harus lebih dari 0.", true);
-      if (amt > remainOf(x) && !(await ask({ title: "Melebihi sisa cicilan", text: "Jumlah yang dimasukkan lebih besar dari sisa cicilan. Lanjutkan?", ok: "Lanjutkan" }))) return;
+      if (amt > remainOf(x) && !(await ask({ title: "Melebihi sisa pinjaman", text: "Jumlah yang dimasukkan lebih besar dari sisa pinjaman. Lanjutkan?", ok: "Lanjutkan" }))) return;
       // paid_amount diperbarui otomatis oleh trigger database
       const r = await sb.from("installment_payments").insert({ user_id: user.id, installment_id: x.id, amount: amt, payment_date: today(), payment_method: meth || null });
       if (r.error) throw r.error;
-      toast("Pembayaran dicatat.");
+      toast("Pembayaran angsuran dicatat.");
     }
     await fetchData();
   });
@@ -399,14 +399,14 @@ $("sheet").onclick = (e) => e.target === $("sheet") && setDrawer(false);
 document.addEventListener("keydown", (e) => e.key === "Escape" && (setDrawer(false), closeDD()));
 
 // ---------- Riwayat (tabel terpisah) ----------
-const CAT = { tx: "Transaksi", biz: "Usaha", kredit: "Kredit", tabungan: "Tabungan" };
+const CAT = { tx: "Transaksi", biz: "Usaha", kredit: "Pinjaman", tabungan: "Tabungan" };
 let hf = "tx";
 function renderHistory() {
   const r = [];
   tx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "tx", n: x.name + who(x), m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-deltx", id: x.id }));
   btx.forEach((x) => r.push({ d: x.transaction_date, k: x.created_at, c: "biz", n: x.name, m: x.payment_method, s: x.type === "income" ? 1 : -1, a: x.amount, del: "data-delbx", id: x.id }));
   opay.forEach((p) => { const o = ords.find((x) => x.id === p.order_id); r.push({ d: p.payment_date, k: p.created_at, c: "biz", n: `${o ? o.customer_name : "Pelanggan"} · ${kindLbl[p.kind] || "Bayar"}`, m: p.payment_method, s: 1, a: p.amount }); });
-  ipay.forEach((p) => { const i = ins.find((x) => x.id === p.installment_id); r.push({ d: p.payment_date, k: p.created_at, c: "kredit", n: `Cicilan · ${i ? i.name : ""}`, m: p.payment_method, s: -1, a: p.amount }); });
+  ipay.forEach((p) => { const i = ins.find((x) => x.id === p.installment_id); r.push({ d: p.payment_date, k: p.created_at, c: "kredit", n: `Angsuran · ${i ? i.name : ""}`, m: p.payment_method, s: -1, a: p.amount }); });
   savings.forEach((g) => (g.contributions || []).forEach((p) => r.push({ d: p.contribution_date, k: p.created_at, c: "tabungan", n: `Setoran · ${g.name}`, s: 0, a: p.amount })));
   r.sort((a, b) => ((b.d || "") + (b.k || "")).localeCompare((a.d || "") + (a.k || "")));
   $("hchips").innerHTML = Object.entries(CAT).map(([k, l]) => `<button class="chip${hf === k ? " on" : ""}" data-hf="${k}">${l}</button>`).join("");
@@ -417,7 +417,7 @@ document.addEventListener("click", (e) => { const c = e.target.closest("[data-hf
 
 // ---------- Dompet usaha dan pelanggan ----------
 const ordRemain = (o) => Math.max(Number(o.total_amount) - Number(o.paid_amount || 0), 0);
-const kindLbl = { dp: "DP", cicilan: "Cicilan", pelunasan: "Pelunasan" };
+const kindLbl = { dp: "DP", cicilan: "Angsuran", pelunasan: "Pelunasan" };
 const daysTo = (s) => Math.round((new Date(s + "T00:00:00") - new Date(new Date().toDateString())) / 864e5);
 const whenTxt = (d) => (d < 0 ? `lewat ${-d} hari` : d === 0 ? "hari ini" : `${d} hari lagi`);
 function ordStatus(o) {
@@ -709,7 +709,7 @@ $("rwallet").addEventListener("change", renderReport);
 let calM = new Date(); calM.setDate(1); let calSel = today();
 function eventsOn(ds) {
   const [y, m, d] = ds.split("-").map(Number), last = new Date(y, m, 0).getDate(), ev = [];
-  ins.forEach((x) => { if (remainOf(x) > 0 && Math.min(Number(x.due_day) || 1, last) === d) ev.push({ t: "ins", l: `Jatuh tempo cicilan: ${x.name} (${fmt(x.monthly_amount)})` }); });
+  ins.forEach((x) => { if (remainOf(x) > 0 && Math.min(Number(x.due_day) || 1, last) === d) ev.push({ t: "ins", l: `Jatuh tempo angsuran: ${x.name} (${fmt(x.monthly_amount)})` }); });
   ords.forEach((o) => { if (!o.done && o.schedule_date === ds) ev.push({ t: "ord", l: `Pesanan ${o.customer_name}` }); });
   savings.forEach((g) => { if (g.target_date === ds) ev.push({ t: "sv", l: `Target tabungan: ${g.name}` }); });
   myRems().forEach((r) => { if (r.date === ds) ev.push({ t: "rem", l: r.title, id: r.id }); });
@@ -882,7 +882,7 @@ function buildWaText() {
   const all = tx.reduce((s, x) => s + (x.type === "income" ? 1 : -1) * Number(x.amount), 0), lim = limitOf(), mspent = tx.filter((x) => x.type === "expense" && (x.transaction_date || "").startsWith(today().slice(0, 7))).reduce((s, x) => s + Number(x.amount), 0);
   const T = savings.reduce((s, g) => s + (Number(g.target_amount) || 0), 0), S = savings.reduce((s, g) => s + Math.min(Number(g.saved_amount) || 0, Number(g.target_amount) || 0), 0), debt = ins.reduce((s, x) => s + Math.max(0, remainOf(x)), 0);
   const ln = [`*DHEVIA WEALTH*`, `*LAPORAN KEUANGAN*${biz ? " (DOMPET USAHA)" : ""}`, "", `Periode: ${per} (${plabel(c.k, L.p)})`, "", `Total Pemasukan: ${fmt(c.i)}`, `Total Pengeluaran: ${fmt(c.o)}`, `Selisih Periode: ${fmt(c.i - c.o)}`];
-  if (!biz) ln.push(`Saldo Akhir: ${fmt(all)}`, lim > 0 ? `Total Anggaran Bulanan: ${fmt(lim)} (terpakai ${Math.round((mspent / lim) * 100)}%, sisa ${fmt(Math.max(0, lim - mspent))})` : "Total Anggaran Bulanan: belum diatur", T > 0 ? `Total Tabungan: ${fmt(S)} dari target ${fmt(T)} (${Math.round((S / T) * 100)}%)` : "Total Tabungan: belum ada target", `Total Cicilan (sisa): ${fmt(debt)}`);
+  if (!biz) ln.push(`Saldo Akhir: ${fmt(all)}`, lim > 0 ? `Total Anggaran Bulanan: ${fmt(lim)} (terpakai ${Math.round((mspent / lim) * 100)}%, sisa ${fmt(Math.max(0, lim - mspent))})` : "Total Anggaran Bulanan: belum diatur", T > 0 ? `Total Tabungan: ${fmt(S)} dari target ${fmt(T)} (${Math.round((S / T) * 100)}%)` : "Total Tabungan: belum ada target", `Sisa Pinjaman: ${fmt(debt)}`);
   ln.push("", "*RINGKASAN*", `Jumlah transaksi: ${c.n}`);
   if (cat.length) { ln.push("Pengeluaran terbesar:"); cat.forEach(([k, v], i) => ln.push(`${i + 1}. ${k}: ${fmt(v)} (${Math.round((v / totOut) * 100)}%)`)); }
   const prev = L.rows.slice(1, 4); if (prev.length) { ln.push("", "Periode sebelumnya:"); prev.forEach((r) => ln.push(`• ${plabel(r.k, L.p)}: +${fmt(r.i)} / −${fmt(r.o)}`)); }
@@ -1055,7 +1055,7 @@ renderBoard = function () {
   $("dbtext").textContent = lim > 0 ? `${fmt(spent)} dari ${fmt(lim)} (${pc}%) · sisa ${fmt(Math.max(0, lim - spent))}` : "Belum ada batas anggaran. Atur di halaman Anggaran.";
   const act = ins.filter((x) => remainOf(x) > 0), left = act.reduce((s, x) => s + remainOf(x), 0);
   const nx = act.map((x) => ({ x, d: nextDue(Number(x.due_day) || 1) })).sort((a, b) => a.d - b.d)[0];
-  $("dashins").innerHTML = act.length ? `<b class="bigv">${fmt(left)}</b><small class="muted">${act.length} cicilan aktif${nx ? ` · terdekat ${esc(nx.x.name)}, ${fmtDate(ymd(nx.d))}` : ""}</small>` : '<p class="muted">Belum ada cicilan aktif.</p>';
+  $("dashins").innerHTML = act.length ? `<b class="bigv">${fmt(left)}</b><small class="muted">${act.length} pinjaman aktif${nx ? ` · terdekat ${esc(nx.x.name)}, ${fmtDate(ymd(nx.d))}` : ""}</small>` : '<p class="muted">Belum ada pinjaman aktif.</p>';
   $("dashtx").innerHTML = tx.slice(0, 4).map((x) => `<div class="tx"><span>${esc(x.name)}<small class="muted">${esc(x.payment_method || x.account_name || "Umum")} · ${fmtDate(x.transaction_date)}${esc(who(x))}</small></span><b class="${x.type === "income" ? "in" : "out"}">${x.type === "income" ? "+" : "−"}${fmt(x.amount)}</b></div>`).join("") || '<p class="muted">Belum ada transaksi. Catat transaksi pertama Anda di menu Transaksi.</p>';
   renderAccounts(); renderHub(); renderDashExtra(); if (curView === "plan") renderPlan();
 };
@@ -1075,20 +1075,20 @@ function insLine(x) {
   const m = Number(x.monthly_amount) || 0, n = Number(x.tenor_months) || 0, dn = Number(x.down_payment) || 0, tot = Number(x.total_amount) || 0;
   if (!(m > 0 && n > 0)) return "";
   const i = interestInfo(tot, dn, m, n);
-  let s = `<span class="muted">Total seluruh cicilan ${fmt(i.T)}${dn > 0 ? ` + DP ${fmt(dn)} = ${fmt(i.paid)}` : ""}</span><br>`;
+  let s = `<span class="muted">Total seluruh angsuran ${fmt(i.T)}${dn > 0 ? ` + DP ${fmt(dn)} = ${fmt(i.paid)}` : ""}</span><br>`;
   if (i.bunga > 0 && tot > 0) s += `<span class="warnline">Bunga ± <b>${fmt(i.bunga)}</b> (${i.pct.toFixed(1)}% dari pokok · flat ${i.flat.toFixed(1)}%/thn · efektif ${i.eff.toFixed(1)}%/thn)</span><br>`;
   return s;
 }
 function updateInsCalc() {
   const dn = parseNum($("insdown").value) || 0, m = parseNum($("insmonthly").value) || 0, n = Number($("instenor").value) || 0, auto = $("insauto").checked, T = m * n;
   if (auto && T > 0) $("instotal").value = fmtNum(dn + T);
-  $("instotal").readOnly = auto; $("instotal").placeholder = auto ? "Nilai total (otomatis)" : "Harga / pinjaman pokok (Rp)";
+  $("instotal").readOnly = auto; $("instotal").placeholder = auto ? "Total pinjaman (otomatis)" : "Pokok pinjaman / harga (Rp)";
   const tot = parseNum($("instotal").value) || 0; let h = "";
   if (T > 0) {
-    h += `<div class="cr"><span>Total seluruh cicilan (${fmtNum(m)} × ${n} bulan)</span><b>${fmt(T)}</b></div><div class="cr"><span>Total dibayar (DP + cicilan)</span><b>${fmt(dn + T)}</b></div>`;
-    if (auto) h += '<p class="muted">Nilai total sudah termasuk bunga. Hilangkan centang dan isi harga/pinjaman pokok untuk melihat besar bunganya.</p>';
-    else if (tot > 0) { const i = interestInfo(tot, dn, m, n); h += i.bunga > 0 ? `<div class="cr warnline"><span>Bunga total</span><b>${fmt(i.bunga)}</b></div><div class="cr"><span>Bunga dari pokok ${fmt(i.P)}</span><b>${i.pct.toFixed(1)}%</b></div><div class="cr"><span>Bunga flat per tahun</span><b>${i.flat.toFixed(1)}%</b></div><div class="cr"><span>Bunga efektif per tahun</span><b>${i.eff.toFixed(1)}%</b></div>` : '<p class="muted">Total cicilan tidak melebihi nilai total, jadi tidak ada bunga.</p>'; }
-  } else h = '<p class="muted">Isi DP (jika ada), cicilan per bulan, dan tenor untuk melihat total seluruh cicilan dan bunga.</p>';
+    h += `<div class="cr"><span>Total seluruh angsuran (${fmtNum(m)} × ${n} bulan)</span><b>${fmt(T)}</b></div><div class="cr"><span>Total dibayar (DP + angsuran)</span><b>${fmt(dn + T)}</b></div>`;
+    if (auto) h += '<p class="muted">Total pinjaman sudah termasuk bunga. Hilangkan centang dan isi pokok pinjaman/harga untuk melihat besar bunganya.</p>';
+    else if (tot > 0) { const i = interestInfo(tot, dn, m, n); h += i.bunga > 0 ? `<div class="cr warnline"><span>Bunga total</span><b>${fmt(i.bunga)}</b></div><div class="cr"><span>Bunga dari pokok ${fmt(i.P)}</span><b>${i.pct.toFixed(1)}%</b></div><div class="cr"><span>Bunga flat per tahun</span><b>${i.flat.toFixed(1)}%</b></div><div class="cr"><span>Bunga efektif per tahun</span><b>${i.eff.toFixed(1)}%</b></div>` : '<p class="muted">Total angsuran tidak melebihi total pinjaman, jadi tidak ada bunga.</p>'; }
+  } else h = '<p class="muted">Isi DP (jika ada), angsuran per bulan, dan jangka waktu untuk melihat total seluruh angsuran dan bunga.</p>';
   $("inscalc").innerHTML = h;
 }
 ["insdown", "insmonthly", "instenor", "instotal"].forEach((id) => $(id).addEventListener("input", updateInsCalc));
@@ -1152,7 +1152,7 @@ hpCalc();
 
 // ====== v10: label bidang formulir otomatis (label di atas kolom, bukan hanya placeholder) ======
 function autoLabel() {
-  const MAP = { txtype: "Jenis transaksi", txdate: "Tanggal transaksi", insstart: "Tanggal mulai cicilan", insdue: "Jatuh tempo tiap bulan (tanggal 1-31)" };
+  const MAP = { txtype: "Jenis transaksi", txdate: "Tanggal transaksi", insstart: "Tanggal mulai pinjaman", insdue: "Tanggal jatuh tempo (tiap bulan, 1-31)" };
   document.querySelectorAll(".formgrid,.hppgrid").forEach((g) => [...g.children].forEach((el) => {
     if (el.classList.contains("fld") || el.matches(".calcbox,.chk,button,label,p,h2,h3,small,.walletpick .dd")) return;
     let text = "", ex = "";
@@ -1214,7 +1214,7 @@ function renderHub() {
   const P = (k) => { const m = PLAN[k]; return tileHtml(`data-plan="${k}"`, m.t, m.icon, m.c, m.tile(planList(k))); };
   const g = (...t) => `<div class="hubg">${t.join("")}</div>`;
   $("hub").innerHTML = '<h3 class="hubh">Anggaran &amp; tabungan</h3>' + g(tileHtml('data-go="budget"', "Anggaran", "M12 3v9h9a9 9 0 11-9-9z", "--accent", lim > 0 ? `Terpakai ${Math.round((spent / lim) * 100)}%` : "Atur batas bulanan"), tileHtml('data-go="savings"', "Target Tabungan", "M5 21V4h11l-2 4 2 4H5", "--in", `${savings.length} target berjalan`))
-    + '<h3 class="hubh">Tagihan &amp; utang</h3>' + g(P("bills"), tileHtml('data-go="calendar"', "Kalender Tagihan", "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4", "--muted", "Jatuh tempo bulan ini"), P("debts"), tileHtml('data-hubins="1"', "Cicilan & Paylater", "M2 6h20v12H2zM2 10h20", "--accent", `${act} cicilan aktif`))
+    + '<h3 class="hubh">Tagihan &amp; utang</h3>' + g(P("bills"), tileHtml('data-go="calendar"', "Kalender Tagihan", "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4", "--muted", "Jatuh tempo bulan ini"), P("debts"), tileHtml('data-hubins="1"', "Pinjaman & Paylater", "M2 6h20v12H2zM2 10h20", "--accent", `${act} pinjaman aktif`))
     + '<h3 class="hubh">Uang bersama &amp; berbagi</h3>' + g(P("patungan"), P("arisan"), P("zakat"));
 }
 $("hub").addEventListener("click", (e) => {
