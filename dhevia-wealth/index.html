@@ -15,10 +15,10 @@
 <title>DHEVIA WEALTH</title>
 <link rel="manifest" href="manifest.json">
 <script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__dwPrompt=e;window.dispatchEvent(new Event("dw-prompt"))})</script>
-<link rel="stylesheet" href="style.css?v=13.1">
+<link rel="stylesheet" href="style.css?v=14.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 <script src="supabase-config.js"></script>
-<script defer src="app.js?v=13.1"></script>
+<script defer src="app.js?v=14.0"></script>
 <script>try{var t=JSON.parse(localStorage.getItem("dw_theme")||"null"),r=document.documentElement,i=t&&t.id==="dhevia"?"gelap":t&&t.id;if(!i)i=matchMedia("(prefers-color-scheme: dark)").matches?"gelap":"terang";r.dataset.theme=i;if(i==="kustom"&&t.vars){for(var k in t.vars)r.style.setProperty(k,t.vars[k]);r.style.colorScheme=t.dark?"dark":"light"}else r.style.colorScheme=i==="terang"?"light":"dark"}catch(e){}</script>
 </head>
 <body>
@@ -40,7 +40,7 @@
   <button data-go="dashboard" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span>Beranda</span></button>
   <button data-go="transactions"><svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><span>Transaksi</span></button>
   <button data-go="report" id="rpbtn"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Laporan</span></button>
-  <button data-go="installments"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zM2 10h20M6 15h4"/></svg><span>Pinjaman</span></button>
+  <button data-go="loans"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zM2 10h20M6 15h4"/></svg><span>Pinjaman</span></button>
   <button data-go="business"><svg viewBox="0 0 24 24"><path d="M3 8h18v12H3zM8 8V5h8v3M3 13h18"/></svg><span>Usaha</span></button>
 <button class="dsk" data-go="budget"><svg viewBox="0 0 24 24"><path d="M12 3v9h9a9 9 0 11-9-9z"/></svg><span>Anggaran</span></button><button class="dsk" data-go="savings"><svg viewBox="0 0 24 24"><path d="M12 12m-9 0a9 9 0 1018 0a9 9 0 10-18 0M12 12m-4 0a4 4 0 108 0a4 4 0 10-8 0"/></svg><span>Target tabungan</span></button><button class="dsk" data-go="accounts"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg><span>Rekening & bank</span></button><button class="dsk" data-go="history"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Riwayat</span></button><button class="dsk" data-go="calendar"><svg viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg><span>Kalender</span></button><button class="dsk" data-go="currency"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Konversi kurs</span></button><button data-go="members" id="sbmembers" class="dsk adm"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8M21 21v-2a4 4 0 00-3-3.9"/></svg><span>Anggota</span></button><button class="dsk" data-go="profile"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8"/></svg><span>Profil</span></button><button class="dsk" data-go="theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.7 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 004-4c0-5-4-9.5-9-9.5z"/></svg><span>Tema tampilan</span></button>
 </nav>
@@ -100,7 +100,8 @@
 </div>
 
 <div id="installments" class="view hidden">
-  <h1>Pinjaman &amp; cicilan</h1><p class="muted hubsub">Pinjaman, angsuran, tagihan, dan rencana keuangan di satu tempat</p>
+  <button class="back" data-go="loans">‹ Dashboard pinjaman</button><h1>Kelola pinjaman &amp; rencana</h1><p class="muted hubsub">Tambah pinjaman, atur tagihan, anggaran, dan rencana keuangan</p>
+  <button class="linkcard" data-go="loans"><span class="pri"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></span><span class="prt"><b>Dashboard pinjaman</b><small>Ringkasan, jadwal angsuran, dan riwayat pembayaran</small></span><i class="chev">›</i></button>
   <div id="hub"></div>
   <h2 id="inshead">Tambah pinjaman</h2>
   <div class="formgrid">
@@ -247,7 +248,7 @@
 <div id="accounts" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Rekening dan bank</h1><p class="muted">Ringkasan arus uang per rekening atau dompet digital dari transaksi pribadi Anda.</p>
   <div class="twrap glass"><table class="tbl fit"><thead><tr><th>Rekening</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead><tbody id="accbody"></tbody></table></div>
 </div>
-<div id="plan" class="view hidden"><button class="back" data-go="installments">‹ Pinjaman &amp; cicilan</button><h1 id="plantitle"></h1><p id="plansum" class="muted"></p><article class="block" id="planformbox"><h2>Tambah</h2><div class="formgrid" id="planform"></div><button id="planadd">Simpan</button></article><div id="planlist"></div></div>
+<div id="plan" class="view hidden"><button class="back" data-go="installments">‹ Kelola pinjaman &amp; rencana</button><h1 id="plantitle"></h1><p id="plansum" class="muted"></p><article class="block" id="planformbox"><h2>Tambah</h2><div class="formgrid" id="planform"></div><button id="planadd">Simpan</button></article><div id="planlist"></div></div>
 <div id="profile" class="view hidden"><button class="back" data-go="dashboard">‹ Beranda</button><h1>Profil</h1>
   <article class="block pcard"><div class="pavwrap"><span id="pavimg" class="pavbig" role="img" aria-label="Foto profil"></span><div class="pavbtn"><button id="pphoto" class="small secondary" type="button">Ganti foto</button><button id="pphotodel" class="small secondary hidden" type="button">Hapus foto</button></div><input id="pfile" type="file" accept="image/*" hidden></div>
     <div class="pinfo"><b id="pname"></b><small id="semail" class="muted"></small></div></article>
@@ -272,6 +273,16 @@
   <article class="block"><div class="cr"><span>DHEVIA WEALTH</span><b>Versi <span id="pver"></span></b></div><small class="muted">Manage your money. Shape your future.</small></article>
   <button id="logout" class="danger plogout">Keluar dari akun</button>
 </div>
+<div id="loans" class="view hidden">
+  <h1>Pinjaman &amp; Cicilan</h1><p class="muted hubsub">Pantau pinjaman, angsuran, dan jadwal jatuh tempo</p>
+  <div class="lact"><button id="loanadd">+ Tambah pinjaman</button><button id="loanhub" class="secondary">Kelola &amp; rencana</button></div>
+  <div id="loansum"></div><div id="loannext"></div>
+  <article class="block"><h2>Perkembangan pelunasan</h2><div id="loanchart"></div><div id="loanchartdet" aria-live="polite"></div><div class="legend"><span><i style="background:var(--accent)"></i>Pembayaran per bulan</span><span><i style="background:var(--in)"></i>Persen terbayar (kumulatif)</span></div></article>
+  <div class="lhd"><h2>Daftar pinjaman</h2><div class="seg sm" id="loanseg"><button data-lf="aktif" class="on">Aktif</button><button data-lf="lunas">Lunas</button><button data-lf="semua">Semua</button></div></div>
+  <div id="loanlist" class="lgrid"></div>
+  <article class="block"><h2>Riwayat pembayaran</h2><div class="twrap"><table class="tbl fit"><thead><tr><th>Tanggal</th><th>Pinjaman</th><th class="r">Jumlah</th></tr></thead><tbody id="loanpay"></tbody></table></div><button id="loanpaymore" class="linkbtn hidden">Tampilkan lebih banyak</button></article>
+</div>
+<div id="loandetail" class="view hidden"><button class="back" data-go="loans">‹ Dashboard pinjaman</button><div id="ldbody"></div></div>
 </section>
 </main>
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mtitle">

@@ -507,3 +507,35 @@ article,.item,.twrap,.block,.quick button{background:linear-gradient(145deg,colo
 .bday .iconbtn{width:34px;height:34px}
 @media(min-width:1024px){#dashboard>.bday{grid-column:1/-1}}
 .pavbtn button{white-space:nowrap}.pavwrap{min-width:104px}
+
+/* ===== v14: dashboard Pinjaman & Cicilan ===== */
+.lact{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.lact button{flex:1;min-width:140px;min-height:46px;font-weight:700}
+.lhero{border-radius:22px;padding:16px;margin:6px 0 10px;color:#F4F7FC;background:linear-gradient(135deg,#101C35,#1E3A8A);border:0;box-shadow:0 12px 28px rgba(16,28,53,.25);display:flex;flex-direction:column;gap:4px}
+:root[data-theme="gelap"] .lhero{background:linear-gradient(135deg,#1E40AF,#101C35)}
+.lhero small{color:rgba(244,247,252,.84);font-size:12px}.lhero .bar{background:rgba(255,255,255,.22);margin:6px 0 2px}.lhero .bar i{background:#fff}
+.lbig{margin:0;font-size:28px;line-height:1.15;font-weight:800;color:#fff;letter-spacing:-.5px}
+.l3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.2)}
+.l3 b{display:block;font-size:13px;color:#fff;margin-top:2px;overflow-wrap:anywhere}
+.lnext{border-left:4px solid var(--accent);margin:0 0 10px;display:flex;flex-direction:column;gap:4px}.lnext.late{border-left-color:var(--out)}.lnext .mh b{font-size:15px}
+.lhd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 6px}.lhd h2{margin:0;font-size:17px}
+.lgrid{display:grid;gap:10px;grid-template-columns:1fr}
+.lcard{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:18px;cursor:pointer;background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 82%,transparent),color-mix(in srgb,var(--surface) 64%,transparent));border:1px solid color-mix(in srgb,#fff 42%,var(--line));box-shadow:0 8px 28px rgba(16,28,53,.10)}
+:root[data-theme="gelap"] .lcard{background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.04));border-color:rgba(255,255,255,.14)}
+.lcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.lcard .mh b{font-size:15px}.lbt{display:flex;gap:8px;margin-top:4px}.lbt button{flex:1;min-height:42px}
+.tag.st-lunas{background:color-mix(in srgb,var(--in) 16%,var(--surface));color:var(--in)}.tag.st-terlambat{background:color-mix(in srgb,var(--out) 16%,var(--surface));color:var(--out)}
+.tag.st-berjalan,.tag.st-belum{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent2)}.tag.st-sebagian{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:var(--warn)}
+#loanchart svg{width:100%;height:auto;display:block;margin:8px 0 4px}
+.ldh{align-items:flex-start;margin:6px 0 8px}.ldh h1{margin:0 0 2px}.lgrid3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-bottom:10px}
+.ls small{display:block;font-size:11.5px;color:var(--muted)}.ls b{font-size:14px;overflow-wrap:anywhere}.ls b.in{color:var(--in)}.ls b.out{color:var(--out)}
+.lpay{width:100%;min-height:48px;margin-top:12px;font-weight:700}.lh2{margin:16px 0 6px;font-size:16px}
+.tbl.sch{min-width:560px}.tbl.sch td:first-child,.tbl.sch th:first-child{position:sticky;left:0;background:color-mix(in srgb,var(--surface) 96%,transparent)}
+.tbl tr.nx td{background:color-mix(in srgb,var(--accent) 9%,transparent)}.tbl.sch small{font-size:11px}
+.member:not(.canedit) .lpay{display:none!important}
+@media(min-width:760px){.lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.lgrid3{grid-template-columns:repeat(4,minmax(0,1fr))}.lact button{flex:0 0 auto}}
+@media(min-width:1024px){.lgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.tbl.sch{min-width:0}}
+
+.tbl.sch{min-width:0;width:100%}.tbl.sch th,.tbl.sch td{padding:8px 5px;font-size:12px}.tbl.sch th{font-size:10px}.tbl.sch .tag{white-space:normal;font-size:11px;padding:3px 7px}
+.lhd .seg button{white-space:nowrap;padding:7px 10px}
+
+.tiny{font-size:12px;margin:0 0 6px}
+.tbl.sch th{text-transform:none;letter-spacing:0;font-size:11px;padding:8px 4px}.tbl.sch td{padding:8px 4px;white-space:nowrap}.tbl.sch td:nth-child(5){white-space:normal}

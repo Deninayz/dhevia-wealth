@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const cfg = window.DHEVIA_SUPABASE_URL?.startsWith("https://") && window.DHEVIA_SUPABASE_KEY && !/^(MASUKKAN|GANTI)/i.test(window.DHEVIA_SUPABASE_KEY);
 const baseUrl = String(window.DHEVIA_SUPABASE_URL || "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
-const APP_VERSION = "13.1";
+const APP_VERSION = "14.0";
 const sb = cfg && window.supabase ? window.supabase.createClient(baseUrl, window.DHEVIA_SUPABASE_KEY) : null;
 
 let user = null, tx = [], ins = [], btx = [], ords = [], opay = [], savings = [], ipay = [];
@@ -380,16 +380,16 @@ $("month").onchange = render;
 
 // ---------- Navigasi (bar bawah) ----------
 function setDrawer(open) { $("sheet").classList.toggle("hidden", !open); }
-const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme", "budget", "accounts", "plan", "profile"];
+const ORDER = ["dashboard", "transactions", "installments", "business", "customers", "report", "currency", "savings", "history", "calendar", "members", "theme", "budget", "accounts", "plan", "profile", "loans", "loandetail"];
 let curView = "dashboard";
 function go(id) {
   if (!$(id)) return;
   const dir = ORDER.indexOf(id) >= ORDER.indexOf(curView) ? "in-r" : "in-l"; curView = id;
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   const v = $(id); v.classList.remove("hidden", "in-l", "in-r"); void v.offsetWidth; v.classList.add(dir);
-  document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === (id === "customers" ? "business" : id)));
+  document.querySelectorAll("#bnav [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === ({ customers: "business", installments: "loans", loandetail: "loans", plan: "loans" }[id] || id)));
   document.querySelectorAll(".seg [data-go]").forEach((b) => b.classList.toggle("on", b.dataset.go === id));
-  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub(); if (id === "dashboard") renderFlow(); if (id === "profile") renderProfile();
+  if (id === "calendar") renderCalendar(); if (id === "report") renderReport(); if (id === "history") renderHistory(); if (id === "members") renderMembers(); if (id === "theme") renderThemeUI(); if (id === "budget") renderBudget(); if (id === "accounts") renderAccounts(); if (id === "plan") renderPlan(); if (id === "installments") renderHub(); if (id === "dashboard") renderFlow(); if (id === "profile") renderProfile(); if (id === "loans") renderLoans(); if (id === "loandetail") renderLoanDetail();
   scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
@@ -1337,3 +1337,86 @@ $("pexport").onclick = () => {
 (() => { const g = new URLSearchParams(location.search).get("go"); if (g && ORDER.includes(g)) window.__goOnce = g; })();
 const _rde = renderDashExtra; renderDashExtra = function () { _rde(); if (window.__goOnce) { const g = window.__goOnce; window.__goOnce = null; go(g); } };
 applyAvatar();
+
+// ====== v14: dashboard Pinjaman & Cicilan (halaman terpisah; memakai tabel yang sudah ada, tanpa tabel baru) ======
+// Jadwal angsuran DIHITUNG dari data: jatuh tempo pertama = tanggal jatuh tempo pada bulan setelah tanggal mulai; pembayaran dialokasikan berurutan dari angsuran pertama.
+const dueOn = (y, m, day) => { const d = new Date(y, m, 1); return new Date(d.getFullYear(), d.getMonth(), Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); };
+const fmtS = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`;
+const fmtD = (d) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+const loanPays = (id) => ipay.filter((p) => p.installment_id === id).sort((a, b) => String(a.payment_date).localeCompare(String(b.payment_date)) || String(a.created_at).localeCompare(String(b.created_at)));
+function loanInfo(x) {
+  const m = Number(x.monthly_amount) || 0, n = Number(x.tenor_months) || 0, dn = Number(x.down_payment) || 0, tot = Number(x.total_amount) || 0, paid = Number(x.paid_amount) || 0, remain = remainOf(x), lunas = remain <= 0, day = Number(x.due_day) || 1;
+  const t0 = new Date(new Date().toDateString()), pays = loanPays(x.id), paySum = pays.reduce((s, p) => s + Number(p.amount), 0), base = Math.max(tot - dn, 0);
+  const info = { x, m, n, dn, tot, paid, remain, lunas, base, pays, paySum, diff: Math.abs(paySum - paid) > 1, pct: tot > 0 ? Math.min(100, Math.round(((tot - remain) / tot) * 100)) : lunas ? 100 : 0, rows: [], next: null, late: false };
+  if (m > 0 && n > 0) {
+    let fy, fm;
+    if (x.start_date) { const s = new Date(x.start_date + "T00:00:00"); fy = s.getFullYear(); fm = s.getMonth() + 1; }
+    else { const nd = nextDue(day), idx = Math.min(n - 1, Math.floor(paid / m)); fy = nd.getFullYear(); fm = nd.getMonth() - idx; }
+    let left = paid, cum = 0; const cps = pays.map((p) => { cum += Number(p.amount); return { d: p.payment_date, c: cum }; });
+    for (let k = 1; k <= n; k++) {
+      const due = dueOn(fy, fm + k - 1, day); let st, got = 0;
+      if (lunas || left >= m - 0.5) { st = "lunas"; got = m; left = Math.max(0, left - m); } else if (left > 0.5) { st = "sebagian"; got = left; left = 0; } else st = "belum";
+      let pd = null; if (st === "lunas") { const hit = cps.find((c) => c.c >= k * m - 0.5); pd = hit ? hit.d : cps.length ? cps[cps.length - 1].d : null; }
+      info.rows.push({ k, due, nom: m, st, over: st !== "lunas" && due < t0, got, pd, sisa: Math.max(base - k * m, 0), left: n - k });
+    }
+    info.next = info.rows.find((r) => r.st !== "lunas") || null; info.late = info.rows.some((r) => r.over);
+  }
+  info.status = lunas ? "lunas" : info.late ? "terlambat" : "berjalan"; return info;
+}
+const stTag = (i) => `<span class="tag st-${i.status}">${{ lunas: "Lunas", terlambat: "Terlambat", berjalan: "Berjalan" }[i.status]}</span>`;
+const rowTag = (r) => r.st === "lunas" ? '<span class="tag st-lunas">Lunas</span>' : r.st === "sebagian" ? `<span class="tag st-sebagian">Sebagian ${fmtNum(r.got)}${r.over ? " · telat" : ""}</span>` : r.over ? '<span class="tag st-terlambat">Terlambat</span>' : '<span class="tag st-belum">Belum bayar</span>';
+const dayWord = (d) => d === 0 ? "hari ini" : d > 0 ? `${d} hari lagi` : `terlambat ${-d} hari`;
+let loanF = "aktif", loanSel = null, loanPayN = 8, loanCSel = -1;
+function renderLoans() {
+  if (!$("loans") || !user) return;
+  const L = ins.map(loanInfo), act = L.filter((i) => !i.lunas), t0 = new Date(new Date().toDateString());
+  const sum = (f) => L.reduce((s, i) => s + f(i), 0), tot = sum((i) => i.tot), rem = sum((i) => i.remain), paid = sum((i) => i.paid), dp = sum((i) => i.dn), mon = act.reduce((s, i) => s + i.m, 0), pct = tot > 0 ? Math.min(100, Math.round(((tot - rem) / tot) * 100)) : 0;
+  $("loansum").innerHTML = `<article class="lhero"><small>Total pinjaman</small><h2 class="lbig">${fmt(tot)}</h2><small>${L.length} pinjaman · ${act.length} aktif · ${L.length - act.length} lunas</small><div class="bar"><i style="width:${pct}%"></i></div><small>${pct}% terbayar (termasuk DP ${fmt(dp)})</small><div class="l3"><div><small>Sisa pinjaman</small><b>${fmt(rem)}</b></div><div><small>Angsuran terbayar</small><b>${fmt(paid)}</b></div><div><small>Angsuran bulanan</small><b>${fmt(mon)}</b></div></div></article>`;
+  const cand = act.map((i) => i.next ? { n: i.x.name, d: i.next.due, a: Math.max(0, i.m - i.next.got) } : { n: i.x.name, d: nextDue(Number(i.x.due_day) || 1), a: i.m }).sort((a, b) => a.d - b.d)[0];
+  if (cand) { const dd = Math.round((cand.d - t0) / 864e5); $("loannext").innerHTML = `<article class="block lnext ${dd < 0 ? "late" : ""}"><small class="muted">Tanggal jatuh tempo berikutnya</small><div class="mh"><b>${esc(cand.n)}</b><b>${fmt(cand.a)}</b></div><div class="mh"><span>${fmtD(cand.d)}</span><span class="${dd < 0 ? "out" : ""}">${dayWord(dd)}</span></div></article>`; }
+  else $("loannext").innerHTML = `<article class="block lnext"><small class="muted">Tanggal jatuh tempo berikutnya</small><b>${L.length ? "Semua pinjaman sudah lunas" : "Belum ada pinjaman"}</b></article>`;
+  renderLoanChart();
+  document.querySelectorAll("#loanseg [data-lf]").forEach((b) => { const k = b.dataset.lf; b.classList.toggle("on", k === loanF); b.textContent = { aktif: `Aktif (${act.length})`, lunas: `Lunas (${L.length - act.length})`, semua: `Semua (${L.length})` }[k]; });
+  const shown = L.filter((i) => loanF === "semua" || (loanF === "lunas") === i.lunas).sort((a, b) => (a.next && b.next ? a.next.due - b.next.due : 0) || a.x.name.localeCompare(b.x.name));
+  $("loanlist").innerHTML = shown.map((i) => { const x = i.x, nx = i.next ? `${fmtD(i.next.due)} · ${dayWord(Math.round((i.next.due - t0) / 864e5))}` : i.lunas ? "Pinjaman lunas" : `${fmtD(nextDue(Number(x.due_day) || 1))}`;
+    return `<div class="lcard" data-loan="${x.id}" role="button" tabindex="0"><div class="mh"><b>${esc(x.name)}</b>${stTag(i)}</div><small class="muted">${esc(x.provider || "Tanpa pemberi pinjaman")}${i.n ? " · jangka waktu " + i.n + " bulan" : ""}</small><div class="bar"><i style="width:${i.pct}%"></i></div><div class="mh"><small>${i.pct}% terbayar</small><small>Sisa <b>${fmt(i.remain)}</b></small></div><div class="mh"><small class="muted">Angsuran ${fmt(i.m)} / bulan</small><small class="muted">${i.lunas ? "Lunas" : "Jatuh tempo " + nx}</small></div><div class="lbt"><button class="secondary small" data-loan="${x.id}">Detail</button>${i.lunas ? "" : `<button class="small" data-pay="${x.id}">Bayar angsuran</button>`}</div></div>`; }).join("") || `<p class="muted emp">${L.length ? "Tidak ada pinjaman pada kategori ini." : "Belum ada pinjaman. Ketuk “+ Tambah pinjaman” untuk memulai."}</p>`;
+  const all = ipay.slice().sort((a, b) => String(b.payment_date).localeCompare(String(a.payment_date)) || String(b.created_at).localeCompare(String(a.created_at)));
+  $("loanpay").innerHTML = all.slice(0, loanPayN).map((p) => { const x = ins.find((y) => y.id === p.installment_id); return `<tr><td>${fmtDate(p.payment_date)}</td><td>${esc(x ? x.name : "-")}</td><td class="r in">+${fmt(p.amount)}</td></tr>`; }).join("") || '<tr><td colspan="3" class="muted">Belum ada pembayaran angsuran.</td></tr>';
+  $("loanpaymore").classList.toggle("hidden", all.length <= loanPayN);
+}
+function renderLoanChart() {
+  const n = new Date(), keys = Array.from({ length: 12 }, (_, i) => { const d = new Date(n.getFullYear(), n.getMonth() - 11 + i, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); });
+  const base = ins.reduce((s, x) => s + Math.max(Number(x.total_amount) - Number(x.down_payment || 0), 0), 0), before = ipay.filter((p) => String(p.payment_date).slice(0, 7) < keys[0]).reduce((s, p) => s + Number(p.amount), 0);
+  let cum = before; const rows = keys.map((k) => { const a = ipay.filter((p) => String(p.payment_date).slice(0, 7) === k).reduce((s, p) => s + Number(p.amount), 0); cum += a; return { k, a, c: cum, p: base > 0 ? Math.min(100, (cum / base) * 100) : 0 }; });
+  if (!ipay.length) { $("loanchart").innerHTML = '<p class="muted emp">Belum ada pembayaran untuk ditampilkan. Grafik muncul setelah angsuran pertama dicatat.</p>'; $("loanchartdet").innerHTML = ""; return; }
+  if (loanCSel < 0 || loanCSel > 11) loanCSel = 11;
+  const W = Math.max(300, Math.round($("loanchart").clientWidth || 320)), H = 150, pad2 = 18, bw = W / 12, mx = Math.max(1, ...rows.map((r) => r.a)), ch = H - pad2 - 16;
+  const bars = rows.map((r, i) => { const h = (r.a / mx) * ch, x = i * bw; return `<g data-i="${i}" class="fb${i === loanCSel ? " on" : ""}"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/><rect x="${x + bw * 0.2}" y="${H - pad2 - h}" width="${bw * 0.6}" height="${Math.max(h, r.a ? 2 : 0)}" rx="3" style="fill:var(--accent)"/><text x="${x + bw / 2}" y="${H - 4}" text-anchor="middle" font-size="9" style="fill:var(--muted)">${shortLbl(r.k, "month")}</text></g>`; }).join("");
+  const pts = rows.map((r, i) => `${i * bw + bw / 2},${H - pad2 - (r.p / 100) * ch}`).join(" ");
+  $("loanchart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik perkembangan pelunasan">${bars}<polyline points="${pts}" fill="none" style="stroke:var(--in)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const r = rows[loanCSel]; $("loanchartdet").innerHTML = `<div class="fd"><b>${plabel(r.k, "month")}</b><span>Dibayar ${fmt(r.a)}</span><span class="in">Terbayar kumulatif ${fmt(r.c)} (${r.p.toFixed(0)}%)</span></div>`;
+}
+function renderLoanDetail() {
+  const x = ins.find((y) => String(y.id) === String(loanSel)); if (!x) { if (curView === "loandetail") go("loans"); return; }
+  const i = loanInfo(x), t0 = new Date(new Date().toDateString()), left = i.rows.filter((r) => r.st !== "lunas").length, stat = (l, v, c = "") => `<div class="ls"><small>${l}</small><b class="${c}">${v}</b></div>`;
+  let h = `<div class="mh ldh"><div><h1>${esc(x.name)}</h1><small class="muted">${esc(x.provider || "Tanpa pemberi pinjaman")}</small></div>${stTag(i)}</div>`;
+  h += `<article class="block"><div class="lgrid3">${stat("Total pinjaman", fmt(i.tot))}${stat("DP", fmt(i.dn))}${stat("Angsuran / bulan", fmt(i.m))}${stat("Jangka waktu", i.n ? i.n + " bulan" : "-")}${stat("Terbayar", fmt(i.paid), "in")}${stat("Sisa pinjaman", fmt(i.remain), i.remain > 0 ? "out" : "in")}${stat("Sisa angsuran", i.n ? left + " dari " + i.n : "-")}${stat("Jatuh tempo berikutnya", i.next ? fmtD(i.next.due) : i.lunas ? "Lunas" : fmtD(nextDue(Number(x.due_day) || 1)))}</div><div class="bar"><i style="width:${i.pct}%"></i></div><small class="muted">${i.pct}% terbayar (termasuk DP)</small>${i.lunas ? "" : `<button class="lpay" data-pay="${x.id}">Bayar angsuran</button>`}</article>`;
+  if (i.diff) h += `<p class="tip warn"><b>Perhatian:</b> total pembayaran tercatat ${fmt(i.paySum)} berbeda dari total terbayar ${fmt(i.paid)}. Jadwal memakai total terbayar.</p>`;
+  if (i.m > 0 && i.base > 0 && i.n > 0 && Math.abs(i.m * i.n - i.base) > 1) { const dlt = i.m * i.n - i.base; h += `<p class="tip info"><b>Catatan:</b> angsuran × jangka waktu = ${fmt(i.m * i.n)}, ${dlt > 0 ? "lebih besar " + fmt(dlt) + " (kemungkinan bunga atau biaya)" : "lebih kecil " + fmt(-dlt)} dari total pinjaman dikurangi DP (${fmt(i.base)}). Sisa pinjaman mengikuti total yang tercatat.</p>`; }
+  h += `<h2 class="lh2">Jadwal angsuran</h2><p class="muted tiny">Nominal dalam rupiah (Rp). Tanggal: hari/bulan/tahun.</p>`;
+  h += i.rows.length ? `<div class="twrap"><table class="tbl sch"><thead><tr><th>No</th><th>Jatuh tempo</th><th class="r">Nominal</th><th>Tgl bayar</th><th>Status</th><th class="r">Sisa angsuran</th></tr></thead><tbody>${i.rows.map((r) => `<tr class="${r === i.next ? "nx" : ""}"><td>${r.k}</td><td>${fmtS(r.due)}</td><td class="r">${fmtNum(r.nom)}</td><td>${r.pd ? fmtS(new Date(r.pd + "T00:00:00")) : "—"}</td><td>${rowTag(r)}</td><td class="r">${fmtNum(r.sisa)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted emp">Jadwal belum bisa dibuat karena angsuran per bulan atau jangka waktu belum diisi.</p>';
+  h += `<h2 class="lh2">Riwayat pembayaran</h2><div class="twrap"><table class="tbl fit"><thead><tr><th>Tanggal</th><th class="r">Jumlah</th><th>Catatan</th></tr></thead><tbody>${i.pays.slice().reverse().map((p) => `<tr><td>${fmtDate(p.payment_date)}</td><td class="r in">+${fmt(p.amount)}</td><td>${esc(p.notes || p.payment_method || "—")}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Belum ada pembayaran.</td></tr>'}</tbody></table></div>`;
+  $("ldbody").innerHTML = h;
+}
+$("loans").addEventListener("click", (e) => {
+  const f = e.target.closest("[data-lf]"); if (f) { loanF = f.dataset.lf; renderLoans(); return; }
+  if (e.target.closest("[data-pay]")) return; const c = e.target.closest("[data-loan]"); if (c) { loanSel = c.dataset.loan; go("loandetail"); }
+});
+$("loans").addEventListener("keydown", (e) => { const c = e.target.closest?.(".lcard"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); loanSel = c.dataset.loan; go("loandetail"); } });
+$("loanchart").addEventListener("click", (e) => { const g = e.target.closest("[data-i]"); if (g) { loanCSel = Number(g.dataset.i); renderLoanChart(); } });
+$("loanpaymore").onclick = () => { loanPayN += 10; renderLoans(); };
+$("loanadd").onclick = () => { go("installments"); setTimeout(() => $("inshead").scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+$("loanhub").onclick = () => go("installments");
+const _rde2 = renderDashExtra; renderDashExtra = function () { _rde2(); renderLoans(); if (curView === "loandetail") renderLoanDetail(); };
+let loanRz; window.addEventListener("resize", () => { clearTimeout(loanRz); loanRz = setTimeout(() => { if (curView === "loans") renderLoanChart(); }, 200); });
+renderLoans();

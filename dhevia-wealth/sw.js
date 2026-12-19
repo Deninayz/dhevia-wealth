@@ -1,4 +1,4 @@
-const CACHE_NAME = "dhevia-wealth-shell-v10";
+const CACHE_NAME = "dhevia-wealth-shell-v11";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./favicon.svg"];
 
 self.addEventListener("install", (event) => {
